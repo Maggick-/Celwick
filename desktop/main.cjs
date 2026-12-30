@@ -10,8 +10,11 @@ const entryURL = pathToFileURL(entry).href
 const mac = process.platform === 'darwin'
 const projects = ['celwick', 'json']
 const formats = new Map([
-  ['celwick', 'Celwick project'], ['json', 'JSON project'],
-  ['png', 'PNG image'], ['webm', 'WebM video'], ['zip', 'ZIP archive']
+  ['celwick', 'Celwick project'],
+  ['json', 'JSON project'],
+  ['png', 'PNG image'],
+  ['webm', 'WebM video'],
+  ['zip', 'ZIP archive']
 ])
 const extension = file => path.extname(file).slice(1).toLowerCase()
 const limit = ext => (projects.includes(ext) ? 32 : 128) * 1024 * 1024
@@ -87,22 +90,32 @@ ipcMain.handle('file:save', async (event, { name, data }) => {
 function createWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
   const win = new BrowserWindow({
-    width: Math.min(width, 1500), height: Math.min(height, 960),
-    minWidth: Math.min(width, 1024), minHeight: Math.min(height, 700),
-    title: 'Celwick', backgroundColor: '#191a1e', show: false,
+    width: Math.min(width, 1500),
+    height: Math.min(height, 960),
+    minWidth: Math.min(width, 1024),
+    minHeight: Math.min(height, 700),
+    title: 'Celwick',
+    backgroundColor: '#191a1e',
+    show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true, nodeIntegration: false, sandbox: true,
-      webSecurity: true, webviewTag: false
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      webviewTag: false
     }
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-frame-navigate', event => event.preventDefault())
   win.webContents.on('will-prevent-unload', event => {
     const discard = dialog.showMessageBoxSync(win, {
-      type: 'warning', message: 'Close without saving your changes?',
+      type: 'warning',
+      message: 'Close without saving your changes?',
       buttons: ['Keep editing', 'Discard changes'],
-      defaultId: 0, cancelId: 0, noLink: true
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
     })
     // This cancels the renderer's veto, allowing the close.
     if (discard === 1) event.preventDefault()
@@ -120,9 +133,9 @@ app.whenReady().then(() => {
     const allowed = url.startsWith(localFiles) || url.startsWith('data:') || url.startsWith('blob:')
     respond({ cancel: !allowed })
   })
-  Menu.setApplicationMenu(mac ? Menu.buildFromTemplate([
-    { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }
-  ]) : null)
+  Menu.setApplicationMenu(
+    mac ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null
+  )
   createWindow()
   app.on('activate', () => {
     if (!BrowserWindow.getAllWindows().length) createWindow()

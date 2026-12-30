@@ -1,0 +1,311 @@
+/* Fixed-height tool rows, with remaining height reserved for scrollable tracks. */
+#timeline {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#timeBar {
+  flex: none;
+  height: 43px;
+}
+#tracks {
+  flex: 1;
+  min-height: 0;
+}
+#timingBar,
+.tGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#timingBar {
+  flex: 0 0 31px;
+  white-space: nowrap;
+  padding: 0 12px 2px 14px;
+  gap: 14px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+  border-bottom: 1px solid #16171c;
+  background: #202227;
+}
+#timingBar button {
+  font-size: 11.5px;
+  height: 23px;
+  border-radius: 4px;
+  gap: 5px;
+  padding: 0 6px;
+}
+#stepGroup {
+  background: #181a1e;
+  border-radius: 5px;
+  padding: 1px;
+}
+#stepGroup span {
+  padding: 0 4px 0 7px;
+}
+#stepGroup button {
+  min-width: 22px;
+  height: 21px;
+}
+#stepGroup button.active {
+  color: #ffe4aa;
+  background: #ffbf5a29;
+}
+#holdInfo {
+  min-width: 52px;
+}
+#timingRange {
+  gap: 0;
+}
+#timingRange:not(.chosen) button {
+  display: none;
+}
+#rangeInfo {
+  padding: 0 4px;
+}
+#timingRange.chosen {
+  background: #ffc06112;
+  border-radius: 4px;
+  color: var(--gold);
+}
+#timingRange.chosen .blocked {
+  color: #ff9786;
+}
+#timingRange button:not(:disabled) {
+  color: inherit;
+}
+#reviewBounds {
+  margin-left: auto;
+  gap: 3px;
+}
+#inPoint,
+#outPoint {
+  background: #ffffff08;
+  min-width: 46px;
+}
+#inPoint.active,
+#outPoint.active {
+  color: var(--gold);
+}
+#halfSpeed {
+  margin-left: 3px;
+  font-weight: 600;
+}
+#reviewSpan {
+  position: absolute;
+  inset-block: 0;
+  border-inline: 1px solid #ffbf5acc;
+  background: #ffbf5a17;
+  border-top: 2px solid #ffbf5a99;
+}
+.cameraTrack {
+  position: sticky;
+  top: 27px;
+  z-index: 2;
+  background: #25272d;
+}
+.cameraTrack .diamond {
+  top: 50%;
+}
+.cameraTrack .lane:after {
+  content: '';
+  position: absolute;
+  left: var(--cursor);
+  width: 2px;
+  inset-block: 0;
+  background: var(--gold);
+  pointer-events: none;
+}
+.lane:has(.diamond) .dot {
+  top: 35%;
+}
+.lane .dot:after {
+  inset: -4px -1px;
+}
+.lane .diamond:after {
+  inset: 0;
+}
+.rangeBox {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  border-radius: 3px;
+  background: #ffc0612e;
+  outline: 1px solid var(--gold);
+  outline-offset: -1px;
+  pointer-events: none;
+}
+.rangeBox.keys {
+  top: 55%;
+  bottom: 0;
+}
+.rangeBox.destination {
+  outline: 2px solid #87dec0;
+  outline-offset: -2px;
+  background: #53deb964;
+  z-index: 2;
+}
+.rangeBox.destination.blocked {
+  outline-color: #ff9684;
+  background: #e7706059;
+}
+.rangeBox i {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  background: white;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.rangeBox.keys i {
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 0;
+}
+#timingSheet {
+  position: fixed;
+  inset: auto auto auto 12px;
+  margin: 0;
+  width: max-content;
+  max-width: min(85vw, 890px);
+  padding: 0;
+  background: #282a30;
+  border-radius: 9px;
+  border: 1px solid #484b55;
+  color: var(--text);
+  box-shadow: 0 12px 36px #0008;
+  font-size: 12px;
+}
+#timingSheet:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+#timingSheet > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 5px 7px 4px 13px;
+}
+#timingSheet button {
+  margin-left: auto;
+  width: 29px;
+  height: 28px;
+}
+#timingSheet span {
+  font-size: 11px;
+  color: var(--dim);
+}
+#timingSheet .sheetScroll {
+  overflow: auto;
+  min-height: 0;
+  min-width: 0;
+  max-height: 390px;
+}
+#timingSheet table {
+  border-spacing: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+#timingSheet th,
+#timingSheet td {
+  border-right: 1px solid #383b42;
+  border-bottom: 1px solid #383b42;
+  height: 22px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  padding: 1px 8px;
+  scroll-margin: 32px 52px;
+}
+#timingSheet thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #34373f;
+  max-width: 122px;
+  min-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 2px solid;
+  height: 27px;
+  font-weight: 500;
+}
+#timingSheet tr th:first-child {
+  position: sticky;
+  left: 0;
+  background: #30323a;
+  min-width: 48px;
+  color: #a7adba;
+}
+#timingSheet thead tr th:first-child {
+  z-index: 2;
+  border-color: #50535d;
+}
+#timingSheet td {
+  color: #6d737f;
+  cursor: pointer;
+}
+#timingSheet td.head {
+  color: #eee;
+}
+#timingSheet td b {
+  color: #edba68;
+  font-size: 10px;
+  padding: 0 3px;
+}
+#timingSheet tr:nth-child(4n) td {
+  border-bottom-color: #50545e;
+}
+#timingSheet tr.current {
+  background: #ffc06111;
+}
+#timingSheet td:hover,
+#timingSheet td.current {
+  background: #ffc06125;
+  color: var(--gold);
+}
+#timingSheet td.current {
+  outline: 1px solid var(--gold);
+  outline-offset: -1px;
+}
+@media (max-width: 1120px) {
+  #timingBar {
+    gap: 8px;
+    padding: 0 6px 2px;
+  }
+  #timingBar button {
+    padding: 0 4px;
+  }
+  #stepGroup button {
+    min-width: 19px;
+  }
+  #inPoint,
+  #outPoint {
+    min-width: 40px;
+  }
+  #reviewBounds {
+    gap: 1px;
+  }
+}
+@media (max-width: 880px) {
+  #timingBar,
+  #timingBar button {
+    font-size: 11px;
+  }
+  #timingRange:not(.chosen) {
+    display: none;
+  }
+  #stepGroup span,
+  #sheetToggle svg {
+    display: none;
+  }
+  #timingBar {
+    gap: 4px;
+  }
+}
+@media (max-height: 790px) {
+  #timeBar {
+    height: 39px;
+  }
+}

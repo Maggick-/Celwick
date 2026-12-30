@@ -1,4 +1,7 @@
 const paths={
+  camera:'M3 5h13v14H3zM16 10l5-3v10l-5-3z',
+  audio:'M2 10v4m4-8v12m4-15v18m4-14v10m4-9v8m4-6v4',
+  points:'M5 17Q6 5 17 5M3 17h4v4H3zM17 3h4v4h-4zM12 12l9 4-4 1-1 4z',
   undo:'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
   redo:'m15 5 6 6-6 6m6-6H10a6 6 0 0 0-6 6v2',
   down:'m6 9 6 6 6-6', up:'m6 15 6-6 6 6',

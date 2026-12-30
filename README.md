@@ -1,42 +1,50 @@
 # Celwick
 
-An open-source 2D animation editor for Windows and macOS. Draw frame by frame, move layered artwork between poses, or combine both in a shot. Celwick works offline and keeps projects on your computer.
+An open-source desktop editor for short 2D animation. Draw each pose, reuse a rig, time a performance against a WAV, and animate the camera in the same shot. Celwick works offline on local project files.
 
-![Celwick showing the six layers and independent timing of the original Windward scene](docs/editor.png)
+**0.5 preview** · [Download](https://github.com/Maggick-/Celwick/releases/tag/v0.5.0-preview.1) · [Feature guide](docs/FEATURES.md) · [Roadmap](ROADMAP.md) · [Research](docs/RESEARCH.md) · [MIT license](LICENSE)
 
-**v0.1.0 · Early preview** &nbsp; [Feature inventory](docs/FEATURES.md) · [Roadmap](ROADMAP.md) · [Releases](https://github.com/Maggick-/Celwick/releases) · [MIT license](LICENSE)
+![Across the Ravine mid-leap, with separate drawing exposures, camera keys and layer controls](docs/ravine.png)
 
-## Try the editor
+## Get the desktop editor
 
-Download the [first preview](https://github.com/Maggick-/Celwick/releases/tag/v0.1.0-preview.1) or [watch the two-second Windward render](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/Windward.webm). The Windows app was tested on Windows. The experimental Mac archives were assembled on Windows and checked for their CPU architecture, executable permissions, links and contents. They have not been launch-tested on macOS. All three builds are unsigned.
-
-| Computer | Package | Launch |
+| Computer | Download | Launch |
 | --- | --- | --- |
-| Windows x64 | [Download ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/Celwick-0.1.0-win32-x64.zip) | Extract the whole folder, then open `Celwick.exe` inside it. |
-| Apple silicon Mac | [Download ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/Celwick-0.1.0-darwin-arm64.zip) | Extract the archive and open `Celwick.app`. |
-| Intel Mac | [Download ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/Celwick-0.1.0-darwin-x64.zip) | Extract the archive and open `Celwick.app`. |
+| Windows x64 | [Windows ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/Celwick-0.5.0-win32-x64.zip) | Extract the whole folder and open `Celwick.exe` inside it. |
+| Apple silicon Mac | [Apple silicon ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/Celwick-0.5.0-darwin-arm64.zip) | Extract the archive and open `Celwick.app`. |
+| Intel Mac | [Intel ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/Celwick-0.5.0-darwin-x64.zip) | Extract the archive and open `Celwick.app`. |
 
-If your operating system blocks an unsigned build, use the [source instructions](#build-from-source). [SHA-256 checksums](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/SHA256SUMS.txt) are available for all three packages. The [Desktop workflow](https://github.com/Maggick-/Celwick/actions/workflows/desktop.yml) builds development snapshots from source.
+All builds are unsigned previews. The packaged Windows app passed the native file, export and close tests. The experimental Mac bundles were assembled on Windows. Both archives passed checks for processor architecture, executable permissions, framework links and app contents. They have not been launch-tested on macOS or notarized. If an unsigned package is blocked, use the [source instructions](#build-from-source).
 
-### First exercise · Change the wind
+[SHA-256 checksums](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/SHA256SUMS.txt) · [Two-second WebM sample](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/Across-the-Ravine.webm)
 
-1. Press **Space** to play **Windward**, the included two-second shot. If a local draft opens, save it and choose **File → Open Windward example**.
-2. Pause, then step with **←** and **→**. The scarf changes on twos and the birds on fours. Hide the Scarf layer with its eye button to see how much the tails contribute to the movement. Show it again.
-3. Drag the dot at frame 3 on the Scarf row to frame 4. Watch the first drawing hold one frame longer. Press **Ctrl/⌘ Z** to restore the timing.
-4. Select Birds and go to frame 24. Press **V**, then drag upward on the canvas. The first pose stays at frame 1, and new diamonds mark the motion. The wing drawings keep their own timing.
-5. Save a `.celwick` file, then choose **Export**. Try a single PNG, a ZIP of all 48 PNG frames, or a silent WebM video. Guides and onion skins stay out of the render.
+## Try five short shots
 
-### Draw your own shot
+**Windward** opens on a fresh installation. Press **Space** to play. Use **File** to open any example. Save a named project to keep your changes.
 
-Choose **File → New scene** and set the dimensions, background, frame count and fps. Press **B** to draw. A cel holds until another cel starts. Drawing inside a hold splits it at that frame and preserves the earlier frames. Use **F7** for a blank cel, **F6** for a copy, and **N** for red and blue onion skins. **Help → Keyboard shortcuts** lists the other controls.
+| Open this example | Try this |
+| --- | --- |
+| [Windward](docs/editor.png) | Hide Scarf and replay. The birds update every four frames, the scarf every two. Press **N** to compare adjacent drawings on the selected layer. |
+| Wind at the Window | Shift-drag curtain exposures 5–9 and press **Alt + →**. Undo, set In and Out and try half speed. Open **X-sheet** for a vertical view. |
+| Sidelong Glance | Pick Mouth and open **Rig**. Use **1** or **2** to swap a linked drawing. Choose **Detach** before making a one-off change. Try rotating Head around its neck pivot. |
+| Sync check | Listen for the two clicks and watch frames 13 and 85. Import a local WAV with **Audio** to try a different recording. Shift-click the waveform for markers. |
+| Across the Ravine | Try frame 23. Pick Fox coat in the Palette, then use the pencil to recolor every pose. Press **C** and inspect the camera curve at frame 10. |
 
-Import a PNG, JPEG or WebP with **File → Import image**. It starts on the current frame in a separate layer. Use **V** for position, uniform scale, rotation and interpolation. Motion keys use the center of the canvas as their pivot.
+![Mouth drawings, parent links, pivots and template controls in Sidelong Glance](docs/rig.png)
 
-The local recovery slot follows the most recently edited scene. Save named project files to keep separate versions. The bundled example uses original artwork drawn in code. Its layers can be retimed, transformed, painted over or erased. The individual paths do not have editable control points.
+## Animate from scratch
+
+1. **File → New scene** sets the canvas, duration, frame rate and background. Draw with **B**. Choose Paint to color underneath ink. Use **A** to select a stroke, then drag a point.
+2. Each cel holds until the next exposure. **F7** starts a blank and **F6** duplicates. Step 2 advances on twos. The drawing track stays independent of motion keys.
+3. Import artwork or add layers. **V** moves the selected layer. **K** toggles a motion key. Rig controls parenting, pivots and saved drawings. Layer FX controls alpha masks, blend modes and camera parallax.
+4. Press **Ctrl/⌘ S** to save. Export a still PNG, a ZIP of numbered PNGs, or a WebM with optional Opus audio. The export uses the full shot, original fps and camera framing.
+5. See **Help → Keyboard shortcuts** and the [complete control guide](docs/FEATURES.md).
+
+**Project compatibility.** Version 1 files migrate on open. Save a separate copy in the version 2 format before continuing. Keep named files for different shots. Local recovery has one slot. This preview supports up to 480 frames, 48 layers, one audio track, 32 MiB per project and 128 MiB per export. Lip sync uses manual drawing swaps. No automatic phoneme detection or inverse kinematics is included.
 
 ## Build from source
 
-Install Git and Node.js 24 with npm. From a terminal in a directory you own, run
+Install Git and Node.js 24 with npm, then run
 
 ```sh
 git clone https://github.com/Maggick-/Celwick.git
@@ -47,16 +55,16 @@ npm start
 
 | Command | Purpose |
 | --- | --- |
-| `npm test` | Run model, validation, timing and export tests. |
-| `npm run test:desktop` | Exercise Electron isolation, native file I/O and close protection in a temporary profile. |
-| `npm run test:editor` | Test real editing and exports in an installed Google Chrome with a temporary loopback server. |
-| `npm run preview` | Serve the renderer at [127.0.0.1:8758](http://127.0.0.1:8758/) for Chrome development. |
-| `npm run package` | Build a portable app for the host platform and architecture in `dist/`. On macOS, use `npm run package -- x64` to target Intel. |
+| `npm test` | Run the project, transform, timing, audio and export tests. |
+| `npm run test:studio` | Exercise six end-to-end workflows with an installed Google Chrome and temporary loopback servers. |
+| `npm run test:desktop` | Test the real Electron shell with isolated user data and controlled native dialog responses. Set `CELWICK_TEST_APP` to an executable to test a packaged build. |
+| `npm run preview` | Serve the renderer at [127.0.0.1:8758](http://127.0.0.1:8758/) for local Chrome development. |
+| `npm run package` | Build for the host in `dist/0.5.0/`. On a Mac, append `-- x64` to target Intel. |
+| `npm run package:mac-preview` | After packaging on Windows x64, assemble both experimental Mac ZIPs from checked Electron distributions. Requires Python 3. Set `PYTHON` to its path if needed. |
+| `npm run format` | Apply the repository's formatting conventions. |
 
-## Scope and contributions
+## Contributing
 
-The editor supports short scenes of up to 480 frames, 48 layers and 2,560 pixels per side. Project files are limited to 32 MiB and exports to 128 MiB. The fill tool affects connected pixels of the same color on the active cel. There is no audio timeline, parent rig, automatic lip sync or camera animation yet. The [roadmap](ROADMAP.md) gives each milestone a small acceptance scene.
+See [model.js](src/model.js) for file validation and exposure data, [timing.js](src/timing.js) for safe range moves, [rig.js](src/rig.js) for transforms and drawing links, [render.js](src/render.js) for compositing, [audio.js](src/audio.js) for the playback clock and [export.js](src/export.js) for ZIP and WebM output. The [desktop shell](desktop/main.cjs) exposes native dialogs to an isolated renderer. The [build workflow](https://github.com/Maggick-/Celwick/actions/workflows/desktop.yml) targets Windows x64 and both Mac processor families.
 
-The renderer uses ES modules and Canvas 2D. Start with [model.js](src/model.js) for exposures and transforms, [render.js](src/render.js) for drawing and compositing, [timeline.js](src/timeline.js) for retiming and [export.js](src/export.js) for delivery. The [Electron shell](desktop/main.cjs) provides the native file dialogs. The versioned JSON project stores strokes, drawing exposures, embedded images and motion keys separately.
-
-Contributions are welcome. Include a reproducible shot or test for timing changes. Please share only artwork you have permission to redistribute.
+Include a small original scene or test and state the expected frame numbers. For project schema changes, preserve an older fixture and check its rendering after migration. The [research backlog](docs/RESEARCH.md) gives proposed improvements and ways to test each one.

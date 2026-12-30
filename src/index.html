@@ -1,122 +1,253 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Celwick</title>
-<link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
-</head>
-<body>
-<header>
-  <div class="brand"><img src="mark.svg" alt="">Celwick</div>
-  <nav id="menuBar"><button data-menu="File">File</button><button data-menu="Edit">Edit</button><button data-menu="View">View</button><button data-menu="Help">Help</button></nav>
-  <button id="project" data-action="settings" title="Scene settings"><span id="title"></span><i data-icon="down"></i></button>
-  <div class="right">
-    <button data-action="undo" data-icon="undo" title="Undo (Ctrl/⌘ Z)"></button>
-    <button data-action="redo" data-icon="redo" title="Redo (Shift Ctrl/⌘ Z)"></button>
-    <em></em>
-    <button class="save" data-action="save" title="Save project (Ctrl/⌘ S)"><i data-icon="save"></i>Save</button>
-    <button class="primary" data-action="export"><i data-icon="export"></i>Export</button>
-  </div>
-</header>
-<main>
-  <article>
-    <div id="toolbar"></div>
-    <section id="stage">
-      <div id="stageBar">
-        <button data-action="settings" title="Scene settings" class="camera"><i data-icon="scene"></i>Scene<span id="size"></span></button>
-        <div class="right">
-          <button data-action="guides" data-icon="guide" title="Composition guides (G)"></button>
-          <em></em>
-          <button data-action="less" data-icon="minus" title="Zoom out (−)"></button>
-          <button data-action="fit" id="zoom" title="Fit to window (0)">100%</button>
-          <button data-action="more" data-icon="add" title="Zoom in (+)"></button>
-          <button data-action="fit" data-icon="fit" title="Fit to window (0)"></button>
-        </div>
-      </div>
-      <div id="viewport">
-        <div id="paper"><canvas id="canvas" aria-label="Drawing canvas"></canvas><div id="guides" hidden></div></div>
-        <div id="cursor" hidden></div>
-      </div>
-    </section>
-  </article>
-  <section id="timeline">
-    <div id="resize" title="Drag to resize timeline"></div>
-    <div id="timeBar">
-      <strong>Timeline</strong>
-      <div class="transport">
-        <button data-action="first" data-icon="first" title="First frame (Home)"></button>
-        <button data-action="prev" data-icon="prev" title="Previous frame (←)"></button>
-        <button data-action="play" data-icon="play" title="Play or pause (Space)"></button>
-        <button data-action="next" data-icon="next" title="Next frame (→)"></button>
-        <button data-action="last" data-icon="last" title="Last frame (End)"></button>
-      </div>
-      <span id="counter"><input type="number" id="frame" min="1" aria-label="Current frame"><span id="length"></span></span>
-      <button id="fps" data-action="settings" title="Scene duration and frame rate"></button>
-      <em></em>
-      <button data-action="loop" data-icon="loop" title="Loop playback (L)"></button>
-      <button data-action="onion" data-icon="onion" title="Onion skin (N)"></button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Celwick</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="rig.css" />
+    <link rel="stylesheet" href="timing.css" />
+    <link rel="stylesheet" href="audio.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="mark.svg" alt="" />Celwick</div>
+      <nav id="menuBar">
+        <button data-menu="File">File</button><button data-menu="Edit">Edit</button
+        ><button data-menu="View">View</button><button data-menu="Help">Help</button>
+      </nav>
+      <button id="project" data-action="settings" title="Scene settings">
+        <span id="title"></span><i data-icon="down"></i>
+      </button>
       <div class="right">
-        <button data-action="blank" data-icon="newcel" title="Blank cel (F7)"></button>
-        <button data-action="duplicate" data-icon="duplicate" title="Duplicate drawing (F6)"></button>
-        <button data-action="key" data-icon="key" title="Add or remove motion key (K)"></button>
-        <button data-action="delete" data-icon="remove" title="Delete cel (Delete)"></button>
+        <button data-action="undo" data-icon="undo" title="Undo (Ctrl/⌘ Z)"></button>
+        <button data-action="redo" data-icon="redo" title="Redo (Shift Ctrl/⌘ Z)"></button>
         <em></em>
-        <i data-icon="zoom"></i>
-        <input id="density" type="range" min="0" max="100" value="0" aria-label="Timeline zoom">
+        <button class="save" data-action="save" title="Save project (Ctrl/⌘ S)">
+          <i data-icon="save"></i>Save
+        </button>
+        <button class="primary" data-action="export"><i data-icon="export"></i>Export</button>
       </div>
-    </div>
-    <div id="tracks"><div id="grid"></div></div>
-  </section>
-</main>
-<aside>
-  <section id="inspector">
-    <div class="heading"><strong id="options">Tool properties</strong><button data-action="resetTool" data-icon="undo" title="Reset tool settings"></button></div>
-    <div id="drawingOptions">
-      <div id="brushName"><i data-icon="brush"></i><span>Brush</span><canvas width="250" height="54" id="sample"></canvas></div>
-      <label class="slider" id="sizeLine">Size<input id="radius" type="range" min="1" max="150" value="8"><output id="radiusOut"></output></label>
-      <label class="slider">Opacity<input id="alpha" type="range" min="1" max="100" value="100"><output id="alphaOut"></output></label>
-      <div id="colors">
-        <div class="heading"><strong>Color</strong><label id="selectedColor"><input type="color" id="color" value="#202431" aria-label="Ink color"><span></span></label></div>
-        <div id="swatches"></div>
+    </header>
+    <main>
+      <article>
+        <div id="toolbar"></div>
+        <section id="stage">
+          <div id="stageBar">
+            <button data-action="settings" title="Scene settings" class="camera">
+              <i data-icon="scene"></i>Scene<span id="size"></span>
+            </button>
+            <em></em>
+            <button data-action="camera" title="Animate the camera (C)">
+              <i data-icon="camera"></i>Camera
+            </button>
+            <button data-action="audio" title="Import a WAV soundtrack">
+              <i data-icon="audio"></i>Audio
+            </button>
+            <div class="right">
+              <button data-action="guides" data-icon="guide" title="Composition guides (G)"></button>
+              <em></em>
+              <button data-action="less" data-icon="minus" title="Zoom out (−)"></button>
+              <button data-action="fit" id="zoom" title="Fit to window (0)">100%</button>
+              <button data-action="more" data-icon="add" title="Zoom in (+)"></button>
+              <button data-action="fit" data-icon="fit" title="Fit to window (0)"></button>
+            </div>
+          </div>
+          <div id="viewport">
+            <div id="paper">
+              <canvas id="canvas" aria-label="Drawing canvas"></canvas>
+              <div id="guides" hidden></div>
+            </div>
+            <div id="cursor" hidden></div>
+          </div>
+        </section>
+      </article>
+      <section id="timeline">
+        <div id="resize" title="Drag to resize timeline"></div>
+        <div id="timeBar">
+          <strong>Timeline</strong>
+          <div class="transport">
+            <button data-action="first" data-icon="first" title="First frame (Home)"></button>
+            <button data-action="prev" data-icon="prev" title="Previous frame (←)"></button>
+            <button data-action="play" data-icon="play" title="Play or pause (Space)"></button>
+            <button data-action="next" data-icon="next" title="Next frame (→)"></button>
+            <button data-action="last" data-icon="last" title="Last frame (End)"></button>
+          </div>
+          <span id="counter"
+            ><input type="number" id="frame" min="1" aria-label="Current frame" /><span id="length"></span
+          ></span>
+          <button id="fps" data-action="settings" title="Scene duration and frame rate"></button>
+          <em></em>
+          <button data-action="loop" data-icon="loop" title="Loop playback (L)"></button>
+          <button data-action="onion" data-icon="onion" title="Onion skin (N)"></button>
+          <div class="right">
+            <button data-action="blank" data-icon="newcel" title="Blank cel (F7)"></button>
+            <button data-action="duplicate" data-icon="duplicate" title="Duplicate drawing (F6)"></button>
+            <button data-action="key" data-icon="key" title="Add or remove motion key (K)"></button>
+            <button data-action="delete" data-icon="remove" title="Delete cel (Delete)"></button>
+            <em></em>
+            <i data-icon="zoom"></i>
+            <input id="density" type="range" min="0" max="100" value="0" aria-label="Timeline zoom" />
+          </div>
+        </div>
+        <div id="timingBar"></div>
+        <div id="audioBar"></div>
+        <div id="tracks"><div id="grid"></div></div>
+      </section>
+    </main>
+    <aside>
+      <div id="panels">
+        <button data-panel="inspector" class="current">Tools</button
+        ><button data-panel="rigPanel">Rig</button><button data-panel="effects">Layer FX</button>
       </div>
-    </div>
-    <div id="motion" hidden>
-      <div class="heading"><strong>Transform</strong><button data-action="key" title="Toggle motion key (K)"><i data-icon="key"></i><span id="keyName"></span></button></div>
-      <div id="pose"></div>
-      <label class="field">Interpolation<select id="ease"><option value="linear">Linear</option><option value="smooth">Ease in &amp; out</option><option value="hold">Hold</option></select></label>
-      <p>Drag the layer on the canvas to key its position. Rotation and scale use the canvas center.</p>
-    </div>
-    <div id="panOptions" hidden><p>Drag to pan. Scroll to zoom around the pointer. Press 0 to fit the scene.</p><button data-action="fit" class="secondary">Fit scene</button></div>
-  </section>
-  <section id="layers">
-    <div class="heading"><strong>Layers <small id="count"></small></strong>
-      <div class="right">
-        <button data-action="image" data-icon="image" title="Import image as layer"></button>
-        <button data-action="addLayer" data-icon="add" title="Add layer"></button>
-        <button data-menu="Layer" data-icon="dots" title="Layer actions"></button>
-      </div>
-    </div>
-    <label class="slider">Opacity<input id="opacity" type="range" min="0" max="100"><output id="opacityOut"></output></label>
-    <div id="rows"></div>
-    <div id="layerBar">
-      <button data-action="raise" data-icon="up" title="Raise layer"></button>
-      <button data-action="lower" data-icon="down" title="Lower layer"></button>
-      <div class="right">
-        <button data-action="rename" data-icon="pen" title="Rename layer"></button>
-        <button data-action="copyLayer" data-icon="duplicate" title="Duplicate layer"></button>
-        <button data-action="trash" data-icon="remove" title="Delete layer"></button>
-      </div>
-    </div>
-  </section>
-</aside>
-<div id="menu" hidden></div>
-<dialog id="dialog"></dialog>
-<div id="toast" role="status" hidden></div>
-<input type="file" id="openFile" accept=".celwick,.json" hidden>
-<input type="file" id="openImage" accept="image/png,image/jpeg,image/webp" hidden>
-</body>
+      <div id="rigPanel" hidden></div>
+      <section id="effects" hidden>
+        <div class="heading"><strong>Compositing</strong></div>
+        <label class="field">Blend mode<select id="blend"></select></label>
+        <label class="field">Alpha mask<select id="mask"></select></label>
+        <label class="check"><input type="checkbox" id="invert" />Invert mask</label>
+        <p>Hide the mask layer to use its alpha without showing its color.</p>
+        <label class="field"
+          >Camera parallax (%)<input id="depth" type="number" min="0" max="300" step="1"
+        /></label>
+        <p>Set 0 for a fixed sky or 150 for a faster foreground. Zoom and roll affect every layer.</p>
+        <button class="secondary" data-action="backdrop">
+          <i data-icon="image"></i>Import full-size background
+        </button>
+      </section>
+      <section id="inspector">
+        <div class="heading">
+          <strong id="options">Tool properties</strong
+          ><button data-action="resetTool" data-icon="undo" title="Reset tool settings"></button>
+        </div>
+        <div id="drawingOptions">
+          <div id="brushName">
+            <i data-icon="brush"></i><span>Brush</span><canvas width="250" height="54" id="sample"></canvas>
+          </div>
+          <div id="pointTools" hidden>
+            <p id="pointInfo">Click a stroke, then drag its points.</p>
+            <button data-action="removeStroke" data-icon="remove" title="Remove selected stroke"></button>
+          </div>
+          <div id="planes">
+            <button data-plane="ink" class="current" title="Draw on the ink plane">Ink</button
+            ><button data-plane="paint" title="Draw beneath ink">Paint</button>
+          </div>
+          <label class="slider" id="sizeLine"
+            >Size<input id="radius" type="range" min="1" max="150" value="8" /><output
+              id="radiusOut"
+            ></output
+          ></label>
+          <label class="slider"
+            >Opacity<input id="alpha" type="range" min="1" max="100" value="100" /><output
+              id="alphaOut"
+            ></output
+          ></label>
+          <label class="slider" id="fillLine" hidden
+            >Tolerance<input id="tolerance" type="range" min="0" max="255" value="12" /><output
+              id="toleranceOut"
+            ></output
+          ></label>
+          <details id="penSettings">
+            <summary>Pen settings</summary>
+            <label class="slider"
+              >Stabilize<input id="smooth" type="range" min="0" max="100" value="25" /><output
+                id="smoothOut"
+              ></output
+            ></label>
+            <label class="field"
+              >Pressure curve<select id="pressure">
+                <option value="1">Linear</option>
+                <option value="0.55">Soft touch</option>
+                <option value="1.8">Firm touch</option>
+                <option value="0">Constant width</option>
+              </select></label
+            >
+          </details>
+          <div id="colors">
+            <div class="heading">
+              <strong>Palette</strong>
+              <div class="right">
+                <button data-action="palette" data-icon="pen" title="Edit shared color"></button
+                ><button data-action="newColor" data-icon="add" title="Add shared color"></button
+                ><label id="selectedColor"
+                  ><input type="color" id="color" value="#202431" aria-label="Ink color" /><span></span
+                ></label>
+              </div>
+            </div>
+            <div id="swatches"></div>
+            <p id="colorLabel"></p>
+          </div>
+        </div>
+        <div id="motion" hidden>
+          <div class="heading">
+            <strong id="motionTitle">Transform</strong
+            ><button data-action="key" title="Toggle motion key (K)">
+              <i data-icon="key"></i><span id="keyName"></span>
+            </button>
+          </div>
+          <div id="pose"></div>
+          <label class="field"
+            >Interpolation<select id="ease">
+              <option value="linear">Linear</option>
+              <option value="smooth">Ease in &amp; out</option>
+              <option value="hold">Hold</option>
+              <option value="curve">Custom Bézier</option>
+            </select></label
+          >
+          <canvas
+            id="curve"
+            width="480"
+            height="210"
+            aria-label="Drag control points to change outgoing timing"
+            hidden
+          ></canvas>
+          <label class="field" id="arcField"
+            >Vertical arc to next key (px)<input type="number" min="-5000" max="5000" id="bend" value="0"
+          /></label>
+          <p id="motionHint"></p>
+        </div>
+        <div id="panOptions" hidden>
+          <p>Drag to pan. Scroll to zoom around the pointer. Press 0 to fit the scene.</p>
+          <button data-action="fit" class="secondary">Fit scene</button>
+        </div>
+      </section>
+      <section id="layers">
+        <div class="heading">
+          <strong>Layers <small id="count"></small></strong>
+          <div class="right">
+            <button data-action="image" data-icon="image" title="Import image as layer"></button>
+            <button data-action="addLayer" data-icon="add" title="Add layer"></button>
+            <button data-menu="Layer" data-icon="dots" title="Layer actions"></button>
+          </div>
+        </div>
+        <label class="slider"
+          >Opacity<input id="opacity" type="range" min="0" max="100" /><output id="opacityOut"></output
+        ></label>
+        <div id="rows"></div>
+        <div id="layerBar">
+          <button data-action="raise" data-icon="up" title="Raise layer"></button>
+          <button data-action="lower" data-icon="down" title="Lower layer"></button>
+          <div class="right">
+            <button data-action="rename" data-icon="pen" title="Rename layer"></button>
+            <button data-action="copyLayer" data-icon="duplicate" title="Duplicate layer"></button>
+            <button data-action="trash" data-icon="remove" title="Delete layer"></button>
+          </div>
+        </div>
+      </section>
+    </aside>
+    <div id="menu" hidden></div>
+    <dialog id="dialog"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <input type="file" id="openFile" accept=".celwick,.json" hidden />
+    <input type="file" id="openImage" accept="image/png,image/jpeg,image/webp" hidden />
+    <input type="file" id="openAudio" accept=".wav,audio/wav" hidden />
+    <input type="file" id="openRig" accept=".json" hidden />
+  </body>
 </html>

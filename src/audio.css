@@ -1,0 +1,116 @@
+#audioBar {
+  flex: 0 0 54px;
+  min-width: 0;
+  height: 54px;
+  overflow: hidden;
+  background: #1c2025;
+  border-bottom: 1px solid #131518;
+  --audioNames: var(--names);
+}
+.audioTools,
+.audioRow,
+.audioTools label {
+  display: flex;
+  align-items: center;
+}
+.audioTools {
+  height: 27px;
+  gap: 4px;
+  font-size: 11px;
+  background: #272c32;
+  color: var(--dim);
+}
+.audioTools label {
+  gap: 3px;
+  white-space: nowrap;
+}
+.audioTools input[type='checkbox'] {
+  margin: 0 2px;
+}
+.audioTools button {
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-radius: 4px;
+}
+.audioTools button:not(:disabled) {
+  background-color: #ffffff08;
+}
+.audioTools button.active {
+  color: var(--gold);
+}
+.audioTools #audioPrev,
+.audioTools #audioNext {
+  font-size: 17px;
+  padding-bottom: 2px;
+}
+.audioTools #audioNext {
+  margin-right: 8px;
+}
+.audioTools #audioMark,
+.audioTools #audioMute {
+  min-width: 58px;
+}
+#audioOffset {
+  height: 22px;
+  width: 74px;
+  padding: 1px 5px;
+  text-align: center;
+  font:
+    11px/1.2 ui-monospace,
+    monospace;
+}
+#audioRemove {
+  margin: 0 9px 0 auto;
+}
+#audioRemove:hover {
+  color: #ffa185;
+}
+.audioName,
+.audioInfo {
+  flex: 0 0 var(--audioNames);
+  padding: 0 8px 0 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.audioName {
+  font-weight: 600;
+  color: #93dccc;
+}
+.audioInfo {
+  font-size: 11px;
+  color: #9faab7;
+}
+.audioLane {
+  position: relative;
+  height: 26px;
+  touch-action: none;
+  cursor: ew-resize;
+  overflow: hidden;
+}
+.audioLane canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.audioCursor {
+  position: absolute;
+  width: 2px;
+  top: 0;
+  bottom: 0;
+  transform: translateX(-1px);
+  background: var(--gold);
+  pointer-events: none;
+}
+@media (max-width: 1130px) {
+  .audioUnits {
+    display: none;
+  }
+  .audioTools {
+    gap: 2px;
+  }
+  .audioTools button {
+    padding: 0 4px;
+  }
+}

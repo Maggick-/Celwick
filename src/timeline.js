@@ -1,84 +1,501 @@
-import {frames,hasArt,clamp} from './model.js'
-import {icon} from './icons.js'
+import { frames, hasArt, clamp } from './model.js'
+import { icon } from './icons.js'
+import { selection, source, moveRange, planMove, holdAt, advanceCel } from './timing.js'
 
-export function timeline({select,seek,move,stop}) {
-  const byId=id=>document.getElementById(id)
-  const tracks=byId('tracks'), grid=byId('grid'), zoom=byId('density')
-  let project,index,frame,drag,step,offset
-  const x=f=>(f-.5)*step
-  const frameAt=clientX=>clamp(Math.floor((clientX-grid.getBoundingClientRect().left-offset)/step)+1,1,project.length)
-  const updateWidth=()=>{
-    offset=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--names'))
-    step=Math.max(10,Math.min(58,(tracks.clientWidth-offset)/project.length))+Number(zoom.value)*.38
-    grid.style.setProperty('--tick',step+'px')
-    grid.style.width=offset+step*project.length+'px'
+const byId = id => document.getElementById(id)
+const rangeText = range => (range.start === range.end ? String(range.start) : range.start + '–' + range.end)
+
+export function timeline({ select, seek, move, stop, commit, toast, camera }) {
+  const tracks = byId('tracks'),
+    grid = byId('grid'),
+    zoom = byId('density')
+  const bar = byId('timingBar')
+  const notice = toast || (() => {})
+  let project, index, frame, drag, step, offset, range
+  let increment = 0,
+    start = 1,
+    end = null,
+    speed = 1
+  const bounds = () => ({ start, end: end ?? project.length, speed })
+  const x = f => (f - 0.5) * step
+  const frameAt = (clientX, limit = true) => {
+    const n = Math.floor((clientX - grid.getBoundingClientRect().left - offset) / step) + 1
+    return limit ? clamp(n, 1, project.length) : n
   }
-  function rebuild(p,i,f) {
-    project=p;index=i;frame=f
-    updateWidth()
-    let html='<div class="ruler"><div class="trackName">Layers<button data-action="addLayer" title="New layer">'+icon('add',15)+'</button></div><div class="lane">'
-    const stride=step<16?8:step<31?4:2
-    for(let n=1;n<=p.length;n++) {
-      if(n===1 || !(n%stride)) html+='<span class="tick" style="left:'+((n-1)*step)+'px">'+n+'</span>'
+  const layout = () => {
+    if (!project) return
+    const detail = {
+      step,
+      offset,
+      scrollLeft: tracks.scrollLeft,
+      length: project.length,
+      width: tracks.clientWidth
     }
-    html+='<div id="marker"></div></div></div>'
-    p.layers.forEach((row,idx)=>{
-      const keys=frames(row.cels)
-      html+='<div class="track'+(idx===index?' selected':'')+'" data-row="'+idx+'" style="--tint:'+row.color+'"><div class="trackName'+(idx===index?' current':'')+'"><span></span>'+(row.locked?icon('lock',13):'')+'</div><div class="lane'+(!row.visible?' muted':'')+'">'
-      keys.forEach((n,j)=>{
-        const span=(keys[j+1]||p.length+1)-n
-        const has=hasArt(row.cels[n])
-        if(has) html+='<div class="exposure" style="left:'+((n-1)*step+1)+'px;width:'+(span*step-2)+'px"></div>'
-        html+='<span class="dot'+(has?'':' blank')+'" data-track="cels" data-at="'+n+'" style="left:'+x(n)+'px" title="'+(has?'Drawing':'Blank cel')+' · '+span+'f"></span>'
+    tracks.dispatchEvent(new CustomEvent('timinglayout', { detail }))
+  }
+  tracks.addEventListener('scroll', layout)
+  bar.innerHTML =
+    '<button id="sheetToggle" title="Show exposure sheet" popovertarget="timingSheet">' +
+    icon('frame', 15) +
+    'X-sheet</button>' +
+    '<div class="tGroup" id="stepGroup"><span>Step</span>' +
+    [0, 1, 2, 4]
+      .map(
+        n =>
+          '<button data-step="' +
+          n +
+          '" title="' +
+          (n
+            ? 'F6 or F7 advances ' + n + ' frame' + (n === 1 ? '' : 's') + ' and protects existing cels'
+            : 'Turn off auto-advance') +
+          '">' +
+          (n || 'Off') +
+          '</button>'
+      )
+      .join('') +
+    '</div><span id="holdInfo"></span>' +
+    '<div class="tGroup" id="timingRange" title="Shift-drag on a layer to select drawings, or start on a diamond to select motion keys. Drag the selection or use Alt + Left / Right.">' +
+    '<button id="nudgeBack" aria-label="Nudge selection left" title="Nudge left (Alt + Left)">' +
+    icon('prev', 13) +
+    '</button>' +
+    '<span id="rangeInfo" role="status"></span>' +
+    '<button id="nudgeAhead" aria-label="Nudge selection right" title="Nudge right (Alt + Right)">' +
+    icon('next', 13) +
+    '</button></div>' +
+    '<div id="reviewBounds" class="tGroup">' +
+    '<button id="inPoint" title="Set in point at playhead (Shift + I)"></button>' +
+    '<button id="outPoint" title="Set out point at playhead (Shift + O)"></button>' +
+    '<button id="clearPoints" aria-label="Reset playback range" title="Reset playback range (Shift + X)">' +
+    icon('undo', 14) +
+    '</button>' +
+    '<button id="halfSpeed" title="Preview at half speed">½×</button></div>'
+  const sheet = createSheet(selectSheet)
+  const pressed = (button, on) => {
+    button.classList.toggle('active', on)
+    button.setAttribute('aria-pressed', String(on))
+  }
+  function controls() {
+    const limits = bounds()
+    byId('inPoint').textContent = 'In ' + limits.start
+    byId('outPoint').textContent = 'Out ' + limits.end
+    byId('inPoint').classList.toggle('active', start !== 1)
+    byId('outPoint').classList.toggle('active', limits.end !== project.length)
+    byId('clearPoints').disabled = start === 1 && end === null
+    pressed(byId('halfSpeed'), speed === 0.5)
+    bar.querySelectorAll('[data-step]').forEach(b => pressed(b, +b.dataset.step === increment))
+    const loop = byId('reviewSpan')
+    loop.hidden = start === 1 && limits.end === project.length
+    loop.style.left = (start - 1) * step + 'px'
+    loop.style.width = (limits.end - start + 1) * step + 'px'
+  }
+  function setPoint(which) {
+    stop()
+    if (which === 'start') {
+      start = frame
+      if (end !== null && end < start) end = start
+    } else if (which === 'end') {
+      end = frame
+      if (start > end) start = end
+    } else {
+      start = 1
+      end = null
+    }
+    controls()
+  }
+  bar.querySelectorAll('[data-step]').forEach(
+    b =>
+      (b.onclick = () => {
+        increment = +b.dataset.step
+        controls()
       })
-      for(const n of frames(row.keys)) html+='<span class="diamond" data-track="keys" data-at="'+n+'" style="left:'+x(n)+'px" title="Motion key"></span>'
-      html+='</div></div>'
+  )
+  byId('inPoint').onclick = () => setPoint('start')
+  byId('outPoint').onclick = () => setPoint('end')
+  byId('clearPoints').onclick = () => setPoint()
+  byId('halfSpeed').onclick = () => {
+    stop()
+    speed = speed === 1 ? 0.5 : 1
+    controls()
+  }
+  byId('nudgeBack').onclick = () => shift(-1)
+  byId('nudgeAhead').onclick = () => shift(1)
+  byId('sheetToggle').onclick = () => {
+    stop()
+    sheet.populate(project, index, frame)
+  }
+
+  function reset() {
+    drag = null
+    range = null
+    increment = 0
+    start = 1
+    end = null
+    speed = 1
+    sheet.close()
+    tracks.scrollTop = 0
+  }
+  function clear() {
+    drag = null
+    range = null
+    highlight()
+  }
+  function advance(kind) {
+    if (!increment || !['blank', 'duplicate'].includes(kind)) return false
+    try {
+      const result = advanceCel(project, index, frame, kind, increment)
+      clear()
+      commit(result.project, index, result.frame)
+    } catch (err) {
+      notice(err.message)
+    }
+    return true
+  }
+  function keydown(e) {
+    if (e.ctrlKey || e.metaKey) return false
+    const key = e.key.toLowerCase()
+    if (e.altKey && range && ['arrowleft', 'arrowright'].includes(key)) {
+      if (!drag) shift(key === 'arrowleft' ? -1 : 1)
+    } else if (e.shiftKey && !e.altKey && ['i', 'o', 'x'].includes(key)) {
+      setPoint({ i: 'start', o: 'end', x: 'reset' }[key])
+    } else return false
+    e.preventDefault()
+    return true
+  }
+
+  function rebuild(p, i, f) {
+    const reveal = index !== i || project?.layers[index]?.id !== p.layers[i].id
+    if (
+      range &&
+      (index !== i || source(project, range.layer)?.[range.track] !== source(p, range.layer)?.[range.track])
+    ) {
+      range = null
+      drag = null
+    }
+    project = p
+    index = i
+    frame = f
+    start = Math.min(start, p.length)
+    if (end !== null) end = Math.min(end, p.length)
+    offset = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--names'))
+    step = Math.max(10, Math.min(58, (tracks.clientWidth - offset) / p.length)) + Number(zoom.value) * 0.38
+    grid.style.setProperty('--tick', step + 'px')
+    grid.style.width = offset + step * p.length + 'px'
+    let html =
+      '<div class="ruler"><div class="trackName">Layers<button data-action="addLayer" title="New layer">' +
+      icon('add', 15) +
+      '</button></div><div class="lane"><span id="reviewSpan"></span>'
+    const stride = step < 16 ? 8 : step < 31 ? 4 : 2
+    for (let n = 1; n <= p.length; n++) {
+      if (n === 1 || !(n % stride))
+        html += '<span class="tick" style="left:' + (n - 1) * step + 'px">' + n + '</span>'
+    }
+    html += '<div id="marker"></div></div></div>'
+    function track(row, idx) {
+      const cam = idx === -1
+      html +=
+        '<div class="track' +
+        (idx === index ? ' selected' : '') +
+        (cam ? ' cameraTrack' : '') +
+        '" data-row="' +
+        idx +
+        '" style="--tint:' +
+        (cam ? '#ffc061' : row.color) +
+        '"><div class="trackName' +
+        (idx === index ? ' current' : '') +
+        '"><span></span>' +
+        (row.locked ? icon('lock', 13) : '') +
+        '</div><div class="lane' +
+        (row.visible === false ? ' muted' : '') +
+        '">'
+      const keys = frames(row.cels || {})
+      keys.forEach((n, j) => {
+        const span = (keys[j + 1] || p.length + 1) - n
+        const has = hasArt(row.cels[n])
+        if (has)
+          html +=
+            '<div class="exposure" style="left:' +
+            ((n - 1) * step + 1) +
+            'px;width:' +
+            (span * step - 2) +
+            'px"></div>'
+        html +=
+          '<span class="dot' +
+          (has ? '' : ' blank') +
+          '" data-track="cels" data-at="' +
+          n +
+          '" style="left:' +
+          x(n) +
+          'px" title="' +
+          (has ? 'Drawing' : 'Blank cel') +
+          ' · ' +
+          span +
+          'f"></span>'
+      })
+      for (const n of frames(row.keys))
+        html +=
+          '<span class="diamond" data-track="keys" data-at="' +
+          n +
+          '" style="left:' +
+          x(n) +
+          'px" title="' +
+          (cam ? 'Camera' : 'Motion') +
+          ' key · ' +
+          n +
+          '"></span>'
+      html += '</div></div>'
+    }
+    if (p.camera && frames(p.camera.keys).length) track(p.camera, -1)
+    p.layers.forEach(track)
+    grid.innerHTML = html + '<div id="playhead"></div>'
+    grid.querySelectorAll('[data-row]').forEach(el => {
+      const n = +el.dataset.row
+      el.querySelector('.trackName span').textContent = n === -1 ? 'Camera' : p.layers[n].name
     })
-    grid.innerHTML=html+'<div id="playhead"></div>'
-    grid.querySelectorAll('.trackName span').forEach((label,j)=>label.textContent=p.layers[j].name)
+    if (reveal) {
+      const selected = grid.querySelector('.track.selected')
+      const header =
+        grid.querySelector('.ruler').offsetHeight + (grid.querySelector('.cameraTrack')?.offsetHeight || 0)
+      if (selected.offsetTop < tracks.scrollTop + header) tracks.scrollTop = selected.offsetTop - header
+      else if (selected.offsetTop + selected.offsetHeight > tracks.scrollTop + tracks.clientHeight)
+        tracks.scrollTop = selected.offsetTop + selected.offsetHeight - tracks.clientHeight
+    }
+    controls()
+    highlight()
     playhead(f)
+    layout()
+    if (sheet.open()) sheet.populate(project, index, frame)
   }
   function playhead(f) {
-    frame=f
-    const pos=x(f)
-    byId('marker').style.left=pos+'px'
-    byId('marker').textContent=f
-    byId('playhead').style.left=offset+pos+'px'
-    if(pos<tracks.scrollLeft || offset+pos+step/2>tracks.scrollLeft+tracks.clientWidth+1)
-      tracks.scrollLeft=Math.max(0,pos-tracks.clientWidth*.32)
+    frame = f
+    const pos = x(f)
+    byId('marker').style.left = pos + 'px'
+    byId('marker').textContent = f
+    byId('playhead').style.left = offset + pos + 'px'
+    grid.querySelector('.cameraTrack')?.style.setProperty('--cursor', pos - 1 + 'px')
+    const hold = holdAt(project.layers[index], frame, project.length)
+    byId('holdInfo').textContent = hold ? 'Hold ' + hold.duration + 'f' : 'No cel'
+    byId('holdInfo').title = hold
+      ? 'Drawing exposed on frames ' + rangeText(hold)
+      : 'No drawing is exposed here.'
+    if (pos < tracks.scrollLeft || offset + pos + step / 2 > tracks.scrollLeft + tracks.clientWidth + 1)
+      tracks.scrollLeft = Math.max(0, pos - tracks.clientWidth * 0.32)
+    if (sheet.open()) sheet.focusFrame(range?.layer === -1 ? -1 : index, f)
   }
-  tracks.onpointerdown=e=>{
-    if(e.button!==0||e.target.closest('button'))return
+
+  function highlight(delta = 0) {
+    grid.querySelectorAll('.rangeBox').forEach(el => el.remove())
+    const info = byId('rangeInfo')
+    const moving = delta !== 0 && range
+    byId('nudgeBack').disabled = byId('nudgeAhead').disabled = !range
+    byId('timingRange').classList.toggle('chosen', !!range)
+    info.classList.remove('blocked')
+    info.textContent = 'Shift-drag range'
+    if (!range) return
+    const lane = grid.querySelector('[data-row="' + range.layer + '"] .lane')
+    if (!lane) return
+    const box = (start, suffix = '') => {
+      const el = document.createElement('div')
+      el.className = 'rangeBox ' + range.track + suffix
+      el.style.left = (start - 1) * step + 'px'
+      el.style.width = (range.end - range.start + 1) * step + 'px'
+      lane.append(el)
+      return el
+    }
+    box(range.start)
+    info.textContent = (range.track === 'keys' ? 'Keys ' : 'Cels ') + rangeText(range)
+    if (!moving) return
+    const target = selection(range.layer, range.track, range.start + delta, range.end + delta)
+    info.textContent = '→ ' + rangeText(target)
+    let preview
+    if (target.start >= 1 && target.end <= project.length) preview = box(target.start, ' destination')
+    try {
+      const { starts } = planMove(project, range, delta)
+      for (const n of starts) {
+        const ghost = document.createElement('i')
+        ghost.style.left = x(n - range.start + 1) + 'px'
+        preview.append(ghost)
+      }
+    } catch (err) {
+      info.classList.add('blocked')
+      info.textContent = '× ' + rangeText(target)
+      preview?.classList.add('blocked')
+    }
+  }
+
+  function shift(delta, anchor = range?.start) {
+    if (!range || !delta) return
     stop()
-    const row=e.target.closest('[data-row]')
-    const lane=e.target.closest('.lane')
-    const track=e.target.dataset.track, at=Number(e.target.dataset.at)
-    if(row) select(Number(row.dataset.row))
-    if(!lane)return
-    drag={id:e.pointerId,from:at,track,start:e.clientX}
+    try {
+      const updated = moveRange(project, range, delta)
+      if (commit) commit(updated.project, index, anchor + delta)
+      else if (range.start === range.end && range.layer !== -1)
+        move(range.track, range.start, range.start + delta)
+      range = updated.destination
+    } catch (err) {
+      notice(err.message)
+    }
+    highlight()
+  }
+  function selectSheet(layer, n, track) {
+    stop()
+    if (layer < 0) camera?.()
+    else select(layer)
+    range = source(project, layer)[track][n] ? selection(layer, track, n) : null
+    seek(n)
+    highlight()
+  }
+  tracks.onpointerdown = e => {
+    if (e.button !== 0 || e.target.closest('button') || drag) return
+    stop()
+    const row = e.target.closest('[data-row]')
+    const lane = e.target.closest('.lane')
+    const layer = row ? +row.dataset.row : null
+    const { track, at } = e.target.dataset
+    const from = +at || frameAt(e.clientX)
+    // Selecting a layer can synchronously redraw the grid.
+    if (layer === -1) camera?.()
+    else if (row) select(layer)
+    if (!lane) {
+      clear()
+      return
+    }
+    const channel = track || (layer === -1 ? 'keys' : 'cels')
+    let mode = 'scrub'
+    if (row && e.shiftKey) {
+      mode = 'select'
+      range = selection(layer, channel, from)
+    } else if (
+      row &&
+      range?.layer === layer &&
+      from >= range.start &&
+      from <= range.end &&
+      (!track || track === range.track)
+    ) {
+      mode = 'move'
+    } else if (track) {
+      mode = 'move'
+      range = selection(layer, channel, from)
+    } else range = null
+    drag = { id: e.pointerId, from, mode, start: e.clientX, delta: 0 }
     tracks.setPointerCapture(e.pointerId)
-    seek(at||frameAt(e.clientX))
+    highlight()
+    seek(from)
     e.preventDefault()
   }
-  tracks.onpointermove=e=>{
-    if(drag?.id!==e.pointerId)return
-    if(Math.abs(e.clientX-drag.start)>3)drag.moved=true
-    if(drag.moved)seek(frameAt(e.clientX))
+  tracks.onpointermove = e => {
+    if (drag?.id !== e.pointerId) return
+    if (Math.abs(e.clientX - drag.start) > 3) drag.moved = true
+    if (!drag.moved) return
+    const n = frameAt(e.clientX)
+    if (drag.mode === 'move') {
+      const rect = tracks.getBoundingClientRect()
+      if (e.clientX < rect.left + offset + 6) tracks.scrollLeft -= step
+      else if (e.clientX > rect.right - 12) tracks.scrollLeft += step
+      drag.delta = frameAt(e.clientX, false) - drag.from
+      highlight(drag.delta)
+    } else {
+      if (drag.mode === 'select') {
+        range = selection(range.layer, range.track, drag.from, n)
+        highlight()
+      }
+      seek(n)
+    }
   }
-  tracks.onpointerup=e=>{
-    if(drag?.id!==e.pointerId)return
-    const d=drag
-    drag=null
-    if(d.track && d.moved && d.from!==frame)move(d.track,d.from,frame)
+  tracks.onpointerup = e => {
+    if (drag?.id !== e.pointerId) return
+    const d = drag
+    drag = null
+    if (d.mode === 'move' && d.delta) shift(d.delta, d.from)
   }
-  tracks.onpointercancel=()=>drag=null
-  const refresh=()=>{if(project)rebuild(project,index,frame)}
-  zoom.addEventListener('input',refresh)
+  tracks.onlostpointercapture = tracks.onpointercancel = e => {
+    if (drag?.id === e.pointerId) clear()
+  }
+  const refresh = () => {
+    if (project) rebuild(project, index, frame)
+  }
+  zoom.addEventListener('input', refresh)
   new ResizeObserver(refresh).observe(tracks)
-  byId('resize').onpointerdown=e=>{
+  byId('resize').onpointerdown = e => {
     e.target.setPointerCapture(e.pointerId)
-    e.target.onpointermove=ev=>document.documentElement.style.setProperty('--timeline',clamp(innerHeight-ev.clientY,140,innerHeight-355)+'px')
-    e.target.onlostpointercapture=()=>e.target.onpointermove=null
+    e.target.onpointermove = ev => {
+      const min = 165 + (byId('audioBar')?.offsetHeight || 0)
+      document.documentElement.style.setProperty(
+        '--timeline',
+        clamp(innerHeight - ev.clientY, min, innerHeight - 355) + 'px'
+      )
+    }
+    e.target.onlostpointercapture = () => (e.target.onpointermove = null)
   }
-  return {rebuild,playhead}
+  return { rebuild, playhead, bounds, advance, keydown, clear, reset }
+}
+
+// This is another view of the live tracks. No exposure data is duplicated.
+function createSheet(choose) {
+  const panel = document.createElement('section')
+  panel.id = 'timingSheet'
+  panel.popover = 'auto'
+  panel.setAttribute('aria-label', 'Exposure sheet')
+  panel.innerHTML =
+    '<div><strong>Exposure sheet</strong><span>○ Blank &nbsp; │ Hold &nbsp; ◆ Motion</span><button aria-label="Close sheet">' +
+    icon('close', 15) +
+    '</button></div><div class="sheetScroll"><table></table></div>'
+  document.body.append(panel)
+  const table = panel.querySelector('table')
+  const close = () => panel.hidePopover()
+  const open = () => panel.matches(':popover-open')
+  const label = byId('sheetToggle')
+  const reveal = () =>
+    table.querySelector('td.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  panel.ontoggle = () => {
+    if (open()) reveal()
+  }
+  const focusFrame = (index, frame) => {
+    table.querySelectorAll('.current').forEach(cell => cell.classList.remove('current'))
+    const row = table.rows[frame]
+    row?.classList.add('current')
+    const cell = row?.querySelector('[data-col="' + index + '"]')
+    cell?.classList.add('current')
+    if (open()) reveal()
+  }
+  const populate = (p, index, frame) => {
+    const layers = p.layers.map((row, i) => ({ row, i, firstUse: new Map() }))
+    if (p.camera && frames(p.camera.keys).length) layers.unshift({ row: p.camera, i: -1 })
+    let html = '<thead><tr><th>Frame</th>' + layers.map(() => '<th></th>').join('') + '</tr></thead><tbody>'
+    for (let n = 1; n <= p.length; n++) {
+      html += '<tr><th>' + n + '</th>'
+      for (const { row, i, firstUse } of layers) {
+        const cel = row.cels?.[n]
+        const key = row.keys[n]
+        if (cel && !firstUse.has(cel.id)) firstUse.set(cel.id, n)
+        const mark = cel ? (hasArt(cel) ? firstUse.get(cel.id) : '○') : firstUse?.size ? '│' : ''
+        html +=
+          '<td data-col="' +
+          i +
+          '" class="' +
+          (cel ? 'head' : '') +
+          '">' +
+          mark +
+          (key ? '<b>◆</b>' : '') +
+          '</td>'
+      }
+      html += '</tr>'
+    }
+    table.innerHTML = html + '</tbody>'
+    layers.forEach(({ row, i }, j) => {
+      const th = table.rows[0].cells[j + 1]
+      th.textContent = th.title = i === -1 ? 'Camera' : row.name
+      th.style.borderBottomColor = row.color || '#ffc061'
+    })
+    panel.style.bottom = innerHeight - label.getBoundingClientRect().top + 6 + 'px'
+    panel.style.maxHeight = Math.max(120, label.getBoundingClientRect().top - 12) + 'px'
+    focusFrame(index, frame)
+  }
+  panel.querySelector('button').onclick = close
+  table.onclick = e => {
+    const cell = e.target.closest('td')
+    if (!cell) return
+    const i = +cell.dataset.col
+    choose(i, cell.parentNode.rowIndex, i === -1 || e.target.tagName === 'B' ? 'keys' : 'cels')
+  }
+  return { populate, close, open, focusFrame }
 }

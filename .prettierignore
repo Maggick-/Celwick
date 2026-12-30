@@ -1,0 +1,8 @@
+dist/
+node_modules/
+# Preserve compact drawing coordinates and frame-by-frame pose tables.
+src/scene.js
+src/ravine.js
+src/window.js
+src/icons.js
+src/mark.svg

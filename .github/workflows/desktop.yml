@@ -26,23 +26,26 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Exercise the Chrome editor on Windows
+        if: runner.os == 'Windows'
+        run: npm run test:studio
       - run: npm run package -- ${{ matrix.arch }}
       - name: Test the native app on the host architecture
         if: matrix.target != 'darwin-x64'
         run: npm run test:desktop
         env:
-          CELWICK_TEST_APP: ${{ github.workspace }}/dist/Celwick-${{ matrix.target }}/${{ runner.os == 'macOS' && 'Celwick.app/Contents/MacOS/Celwick' || 'Celwick.exe' }}
+          CELWICK_TEST_APP: ${{ github.workspace }}/dist/0.5.0/Celwick-${{ matrix.target }}/${{ runner.os == 'macOS' && 'Celwick.app/Contents/MacOS/Celwick' || 'Celwick.exe' }}
       - name: Zip the complete Windows folder
         if: runner.os == 'Windows'
-        working-directory: dist
+        working-directory: dist/0.5.0
         run: Compress-Archive -LiteralPath Celwick-${{ matrix.target }} -DestinationPath Celwick-${{ matrix.target }}.zip
       - name: Preserve app bundle links and executable permissions
         if: runner.os == 'macOS'
-        working-directory: dist
+        working-directory: dist/0.5.0
         run: ditto -c -k --sequesterRsrc --keepParent Celwick-${{ matrix.target }}/Celwick.app Celwick-${{ matrix.target }}.zip
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/Celwick-${{ matrix.target }}.zip
+          path: dist/0.5.0/Celwick-${{ matrix.target }}.zip
           archive: false
           if-no-files-found: error
           retention-days: 14

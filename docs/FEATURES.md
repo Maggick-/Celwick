@@ -1,39 +1,51 @@
-# Celwick feature inventory
+# Celwick 0.5 feature inventory
 
-Celwick is a desktop editor for short 2D shots. The central design choice is to give each layer two independent tracks. An **exposure** says which drawing is visible and how long it holds. A **motion key** controls where that drawing appears. An artist can keep a face still through a blink, or move a bird across the screen while changing its wings every four frames.
+This inventory covers the controls in the desktop preview. The [roadmap](../ROADMAP.md) lists the acceptance exercises and next milestones. [Research notes](RESEARCH.md) explain the proposals and their sources.
 
-Celwick uses its own project format. Its workflow reference is Toon Boom Harmony, which brings traditional animation, cutout work, timing and compositing into the same scene editor. [Harmony Premium overview](https://docs.toonboom.com/help/harmony-27/premium/about/about.html)
+## Make a shot
 
-## P0 · First editor (v0.1)
-
-| Area | What an artist can do |
+| Task | Controls and behavior |
 | --- | --- |
-| Scene setup | Start a shot with a canvas size, frame count, frame rate and solid or transparent background. Open the original 48-frame **Windward** example to explore mixed timing. |
-| Drawing | Pan, zoom and toggle composition guides. Use a pressure-sensitive brush, eraser, line, rectangle, ellipse and contiguous fill. Adjust size and opacity, pick a swatch or sample a color. |
-| Artwork | Bring in PNG, JPEG or WebP artwork as a layer. The editor fits it to the canvas and embeds a PNG in the project. Rename, duplicate, reorder, hide and lock layers or adjust their opacity. |
-| Frame-by-frame animation | Draw on a held frame to start a new exposure. Insert a blank cel (F7), duplicate a drawing (F6), copy and paste cels, and compare adjacent drawings with tinted onion skins (N). |
-| Motion | Drag a layer to key its position. Add or remove a motion key (K). Scale uniformly and rotate about the canvas center. Use a hold, linear interpolation or smooth easing between poses. |
-| Timing and review | Scrub, step with the arrow keys, play (Space) and loop the shot (L). Zoom the timeline and drag cel starts and motion keys independently. Undo and redo edits. |
-| Project safety | Save and reopen a versioned `.celwick` file locally. Local recovery helps after an interruption. Save a separate project file for anything you want to keep. |
-| Delivery | Export a current-frame PNG, a ZIP of numbered PNGs or a silent WebM movie. PNG retains transparency. WebM uses a white matte and requires VP9 or VP8 encoding support. |
-| Desktop builds | Run the Electron editor offline. The build workflow targets Windows x64 and macOS on Apple silicon and Intel. Packages are unsigned. |
+| Start | **File → New scene** sets width, height, frame count, fps and a solid or transparent background. Change timing, name or background by clicking the project name. Shortening a shot asks before trimming cels, motion keys, camera keys and markers. Undo restores them. |
+| Draw | **B** draws with pressure. **E** erases. Use **U**, **R**, **O** for lines, rectangles and ellipses. **F** fills a contiguous area. **I** samples the composite. **[** and **]** adjust size. Set opacity in Tools. |
+| Refine | **A** selects a stroke. Drag the stroke to move it, then drag individual points or endpoints to reshape it. Change the selection's size, color, opacity or drawing plane. Delete removes the selected stroke. Editable points apply to drawn strokes and the vector examples. Imported images and the Windward base artwork remain flattened within their cels. |
+| Pen response | Open **Pen settings** for stabilization and linear, soft, firm or constant pressure. Stabilization averages interior samples at pen-up and keeps endpoints fixed. |
+| Ink and paint | Select Ink or Paint before drawing. Paint sits underneath ink. Paint fills use the ink present at fill time as a boundary. Tolerance adjusts the accepted RGBA difference from the seed. The eraser affects the chosen plane. |
+| Color | Pick a named swatch to link a stroke to that color. The pencil beside Palette edits the shared swatch throughout the project. **+** adds a swatch. The color picker sets an independent color. Up to 60 swatches. |
+| Navigate | **H** or the middle mouse button pans the workspace. Scroll to zoom around the pointer, **0** fits, **G** toggles composition guides. These controls leave the exported shot unchanged. |
+| Layers | Add, rename, reorder, duplicate, hide, lock or delete a layer. Adjust opacity or undo an edit. Layer FX supplies blend mode, a source layer for an alpha mask, inversion and camera parallax. Hide a mask source if its color should stay out of the shot. Masks use the source's transformed alpha before its own effects. |
+| Artwork | Import PNG, JPEG or WebP. **Import image** fits artwork to the scene. **Full-size background** centers it at native size, including outside the crop. Both insert at the current frame on a new layer. |
 
-### What fits in a first project
+## Set timing
 
-The v1 reader accepts 1–480 frames at 1–60 fps, up to 48 layers and 64–2,560 pixels per side. At 24 fps that gives 20 seconds per shot. Files are limited to 32 MiB per project and 128 MiB per export. A long PNG sequence can reach the export limit even when its source project is small.
+Each layer has a drawing track of holds and a separate motion track of poses. Large circles start cels, hollow circles start blanks and diamonds mark motion. The camera has its own row once keyed.
 
-The editor stores drawing strokes and rasterizes them for playback. Individual vector paths cannot yet be edited. Copies are independent drawings. A mouth change currently requires drawing or pasting a cel, and moving the head requires adjusting its component layers separately. There is no audio track.
+| Task | Controls and behavior |
+| --- | --- |
+| Expose a drawing | A drawing holds until the next cel. Drawing inside an ordinary hold splits it. **F7** inserts a blank. **F6** duplicates independently. **Ctrl/⌘ C** and **Ctrl/⌘ V** copy and paste a drawing. Delete removes a cel start when no stroke is selected. |
+| Advance | Step Off edits the current frame. When that frame already starts a cel, F6 tries the following held frame. Step 1, 2 or 4 inserts forward and advances to the new cel. It stops at the final frame and refuses to cross or replace existing cel starts. The toolbar shows the current hold duration. |
+| Retime | Drag a dot or diamond. Shift-drag across a layer to select an inclusive range of drawing starts. Start on a diamond for motion. Drag the selection to preview a move, or use **Alt + ← / →** to nudge. Locked layers, collisions and moves outside the shot are rejected. Escape clears the selection. A range spans one track on one layer. |
+| Read the X-sheet | Open **X-sheet** to see the same data vertically. Numbers identify the first occurrence of a drawing, vertical marks show holds, circles show blanks and diamonds show motion. Select a cell to jump to that layer and frame. |
+| Review | **Space** plays or pauses. **L** toggles looping. **← / →** step, Shift steps ten, comma and period jump between drawings, Home and End jump to shot bounds. **N** shows adjacent drawings on the active layer in red and blue. **Shift I**, **Shift O** and **Shift X** set or clear a review range. **½×** slows playback. These settings leave export timing intact. |
+| History | **Ctrl/⌘ Z** undoes and **Ctrl/⌘ Shift Z** redoes. Up to 80 edits are retained in memory. |
 
-## Priorities after the first editor
+## Pose and composite
 
-| Priority | Artist's task | Required capabilities |
-| --- | --- | --- |
-| P1 | Time a hand-drawn action | Draw on ones, twos or fours with automatic advance. Loop a range, change several holds together, shift drawings safely and inspect exposures in a sheet. |
-| P1 | Pose a reusable character | Set pivots, parent parts, group layers and save reusable rigs. Link drawings to a named library, swap mouths, eyes and hands, and detach a single instance for a one-off pose. |
-| P1 | Perform a line of dialogue | Import local sound, display a waveform, scrub by ear, add markers, offset clips and export synchronized sound. Time mouth swaps separately from blinks and gestures. |
-| P2 | Clean up and paint | Select and reshape strokes, stabilize lines, tune pen pressure, close small fill gaps, reuse named palettes and separate ink from color. |
-| P2 | Stage and finish a shot | Animate a camera, adjust curves and motion paths, pan across oversized backgrounds, use masks and blend modes, and preview the final crop. |
-| P2 | Exchange and deliver work | Stream large image sequences, import layered artwork, package reusable assets, relink missing media and render multiple shots unattended. |
-| P2 | Ship reliable desktop releases | Version project migrations, test recovery and tablet input, support keyboard navigation and remapping, and distribute signed builds. |
+| Task | Controls and behavior |
+| --- | --- |
+| Animate a layer | **V** moves the selected layer. Set X, Y, uniform scale and rotation. **K** toggles a key. The first later pose creates an initial key at frame 1. Choose Hold, Linear, Ease in & out or Custom Bézier for the outgoing interval. Drag the two handles for time easing. A negative vertical arc lifts a path between keys. |
+| Build a rig | **Rig → Parent layer** attaches a part to another layer. Cycles are rejected. Pick a pivot on the canvas or enter coordinates. Changes preserve the visible pose at the current frame. The parent's later motion applies to the child. |
+| Reuse drawings | In **Rig**, name and save the current drawing. Click one of nine thumbnail shortcuts or press **1–9** with Rig open to link it at the playhead. The list includes the entire library. **Link** propagates edits to every use. **Copy** or **Detach** gives one exposure its own drawing. Removing a library entry keeps placed drawings. |
+| Move a character between shots | **Save rig** writes the selected layer, descendants and drawing libraries to a local rig JSON file. **Add rig** creates fresh IDs and preserves links inside that instance. Vector templates adapt to the target scene. Raster and stock artwork require matching dimensions. Swatches are resolved to colors. Timing is in frames, and the destination may grow to fit. |
+| Animate the view | **C** or **Camera** selects the camera for dragging and keying. Scale controls zoom and rotation controls roll. A layer's parallax percentage controls response to camera translation. Try 0 for a fixed sky, 100 for the subject and 150 for a nearer plane. |
+| Composite | Normal, Multiply, Screen, Overlay, Darken, Lighten, Soft light, Difference and Add. Alpha masks can be inverted. Preview and export use the same drawing, transformation, camera and compositing functions. |
 
-The [roadmap](../ROADMAP.md) breaks these priorities into testable milestones.
+## Recordings and files
+
+| Task | Controls and behavior |
+| --- | --- |
+| Import sound | **Audio** imports a mono or stereo uncompressed PCM or float WAV as one embedded 48 kHz track. Importing again replaces it as an undoable edit. The waveform follows the frame ruler. Scrub gives short audio cues when seeking. |
+| Sync | Shift-click the waveform to add or remove a marker, or use the marker controls. Navigate between markers, nudge by frames or enter a signed sample offset. A positive offset delays playback. Mute, remove and undo are supported. Playback follows the audio clock when sound is active. Mouth swaps are manual. |
+| Save | **Ctrl/⌘ S** writes a version 2 `.celwick` project. Version 1 files migrate on open. Save a new copy to keep the old format. Repeated PNGs share one media entry. The last local draft can recover after an interruption. Save separate project files for all shots you want to retain. |
+| Deliver | PNG exports the current frame. ZIP contains the full numbered PNG sequence. Both preserve transparency. WebM exports the entire shot on white with optional Opus audio and VP9 or VP8 video. The encoder must be available. Export supports cancellation. |
+| Limits | 1–480 frames, 1–60 fps, 48 layers, 64–2,560 pixels per canvas side. Full-size backgrounds can be up to 8,192 pixels per side and 16 megapixels total. Allow up to 48 megapixels of imported images, 24 MiB decoded PCM, 32 MiB per project and 128 MiB per export. Media encoding and other data count toward the project limit. |

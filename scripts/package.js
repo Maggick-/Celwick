@@ -6,7 +6,8 @@ import { Resvg } from '@resvg/resvg-js'
 import checksums from 'electron/checksums.json' with { type: 'json' }
 
 const dir = path.resolve(import.meta.dirname, '..')
-const out = path.join(dir, 'dist')
+const version = JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8')).version
+const out = path.join(dir, 'dist', version)
 const arch = process.argv[2] || process.arch
 if (!['x64', 'arm64'].includes(arch)) throw new Error('Choose x64 or arm64.')
 await mkdir(out, { recursive: true })
@@ -50,10 +51,18 @@ async function windowsIcon() {
 }
 
 const paths = await packager({
-  name: 'Celwick', dir, out, arch, platform: process.platform,
+  name: 'Celwick',
+  dir,
+  out,
+  arch,
+  platform: process.platform,
   download: { checksums },
-  icon: process.platform === 'darwin' ? await macIcon() :
-    process.platform === 'win32' ? await windowsIcon() : undefined,
+  icon:
+    process.platform === 'darwin'
+      ? await macIcon()
+      : process.platform === 'win32'
+        ? await windowsIcon()
+        : undefined,
   appBundleId: 'org.celwick.editor',
   appCategoryType: 'public.app-category.graphics-design',
   asar: true,
