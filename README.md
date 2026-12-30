@@ -4,19 +4,19 @@ An open-source 2D animation editor for Windows and macOS. Draw frame by frame, m
 
 ![Celwick showing the six layers and independent timing of the original Windward scene](docs/editor.png)
 
-**v0.1.0 · Early preview** &nbsp; [Feature inventory](docs/FEATURES.md) · [Roadmap](ROADMAP.md) · [Desktop builds](https://github.com/Maggick-/Celwick/actions/workflows/desktop.yml) · [MIT license](LICENSE)
+**v0.1.0 · Early preview** &nbsp; [Feature inventory](docs/FEATURES.md) · [Roadmap](ROADMAP.md) · [Releases](https://github.com/Maggick-/Celwick/releases) · [MIT license](LICENSE)
 
 ## Try the editor
 
-From a successful [Desktop workflow](https://github.com/Maggick-/Celwick/actions/workflows/desktop.yml), open the run and download the artifact for your computer. These are unsigned development builds. GitHub requires a signed-in account for workflow downloads, which expire after 14 days.
+Download the [first preview](https://github.com/Maggick-/Celwick/releases/tag/v0.1.0-preview.1) or [watch the two-second Windward render](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/Windward.webm). The Windows app was tested on Windows. The experimental Mac archives were assembled on Windows and checked for their CPU architecture, executable permissions, links and contents. They have not been launch-tested on macOS. All three builds are unsigned.
 
 | Computer | Package | Launch |
 | --- | --- | --- |
-| Windows x64 | `Celwick-win32-x64.zip` | Extract the whole folder, then open `Celwick.exe` inside it. |
-| Apple silicon Mac | `Celwick-darwin-arm64.zip` | Extract the archive and open `Celwick.app`. |
-| Intel Mac | `Celwick-darwin-x64.zip` | Extract the archive and open `Celwick.app`. |
+| Windows x64 | [Download ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/Celwick-0.1.0-win32-x64.zip) | Extract the whole folder, then open `Celwick.exe` inside it. |
+| Apple silicon Mac | [Download ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/Celwick-0.1.0-darwin-arm64.zip) | Extract the archive and open `Celwick.app`. |
+| Intel Mac | [Download ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/Celwick-0.1.0-darwin-x64.zip) | Extract the archive and open `Celwick.app`. |
 
-If your operating system blocks an unsigned build, use the source instructions below.
+If your operating system blocks an unsigned build, use the [source instructions](#build-from-source). [SHA-256 checksums](https://github.com/Maggick-/Celwick/releases/download/v0.1.0-preview.1/SHA256SUMS.txt) are available for all three packages. The [Desktop workflow](https://github.com/Maggick-/Celwick/actions/workflows/desktop.yml) builds development snapshots from source.
 
 ### First exercise · Change the wind
 
