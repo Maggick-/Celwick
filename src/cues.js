@@ -1,5 +1,6 @@
 import { blank, drawing, editRow, frames, parseProject, serialize } from './model.js'
 import { copyCel } from './rig.js'
+import { levelCues } from './levels.js'
 
 function requireValue(valid, message) {
   if (!valid) throw Error(message)
@@ -242,6 +243,15 @@ function openCues(project, index, commit) {
     '<button id="cueSample">Try sample</button>' +
     '<label><span id="cueUnits">Source fps</span> <input id="cueRate" type="number" min="1" max="240" step="any"></label>' +
     '<label>Offset (frames) <input id="cueOffset" type="number" step="1" value="0"></label></div>' +
+    '<details id="cueLocal"><summary>Generate mouth cues from a WAV</summary>' +
+    '<p>Estimate mouth opening from volume on a dry dialogue track. Review consonants and breaths by hand. The track stays on this device.</p>' +
+    '<div class="cueSource"><label>Track<select id="cueTrack"></select></label>' +
+    '<label>Rest below · dB<input id="cueGate" type="number" min="-90" max="-1" value="-38"></label>' +
+    '<label>Wide above · dB<input id="cueWide" type="number" min="-89" max="0" value="-18" placeholder="Off"></label>' +
+    '<label>Hold · frames<input id="cueHold" type="number" min="1" max="8" value="2"></label>' +
+    '<button class="secondary" id="cueAnalyze">Analyze</button></div>' +
+    '<canvas id="cueLevels" width="1300" height="88" aria-label="Volume per frame across the shot" hidden></canvas>' +
+    '<p id="cuePeak" role="status"></p></details>' +
     '<p id="cueInstructions">Choose Rhubarb JSON, or a cue list with start, duration and label fields. Use one-based frames and offsets in scene frames. Pin a hold in the timeline to protect it.</p>' +
     '<div class="cueGrid"><section id="cueMap"></section><div id="cueList"></div></div>' +
     '<div class="actions"><span id="cueStatus" role="status"></span><button id="cueAll" hidden>Include replacements</button><button id="cueClear" hidden>Clear</button><button id="cueCancel">Cancel</button>' +
@@ -325,7 +335,9 @@ function openCues(project, index, commit) {
       warn(e)
     }
   }
-  function load(text) {
+  function load(text, suggested = false) {
+    get('cueLevels').hidden = true
+    get('cuePeak').textContent = ''
     mapping.clear()
     approved.clear()
     excluded.clear()
@@ -352,7 +364,8 @@ function openCues(project, index, commit) {
         const matches = row.library.filter(item => item.name.toLowerCase() === label.toLowerCase())
         const match =
           matches.find(item => item.name === label) ?? (matches.length === 1 ? matches[0] : null)
-        sel.value = match?.id ?? ''
+        const suggestion = suggested ? row.library[{ Rest: 0, Open: 1, Wide: 2 }[label]] : null
+        sel.value = match?.id ?? suggestion?.id ?? ''
         mapping.set(label, sel.value)
         sel.onchange = () => {
           mapping.set(label, sel.value)
@@ -383,6 +396,64 @@ function openCues(project, index, commit) {
     preview()
   }
   get('cueLoad').onclick = () => file.click()
+  for (const [i, key] of ['audio', 'audio2'].entries()) {
+    if (project[key]) get('cueTrack').add(new Option(i + 1 + ' · ' + project[key].name, key))
+  }
+  if (!project.audio) {
+    get('cueTrack').add(new Option('Import WAV first', ''))
+    get('cueAnalyze').disabled = true
+  } else if (row.library.length < 3) get('cueWide').value = ''
+  get('cueAnalyze').onclick = () => {
+    try {
+      const gate = get('cueGate').valueAsNumber,
+        wide = get('cueWide').value === '' ? null : get('cueWide').valueAsNumber
+      const {
+        levels,
+        cues: result,
+        fps
+      } = levelCues(project, row, {
+        gate,
+        wide,
+        lane: get('cueTrack').value,
+        hold: get('cueHold').valueAsNumber
+      })
+      load(JSON.stringify({ cues: result, fps }), true)
+      const chart = get('cueLevels')
+      chart.hidden = false
+      const ctx = chart.getContext('2d')
+      ctx.clearRect(0, 0, chart.width, chart.height)
+      const step = chart.width / project.length
+      const pins = new Set(row.cuePins ?? [])
+      for (const { frame, db } of levels) {
+        ctx.fillStyle = pins.has(frame)
+          ? '#f5aada'
+          : db < gate
+            ? '#64768a'
+            : wide !== null && db >= wide
+              ? '#ffba60'
+              : '#82ccd1'
+        const h = Math.max(2, chart.height * (1 + db / 96))
+        ctx.fillRect((frame - 1) * step, chart.height - h, step * 0.95, h)
+      }
+      get('cuePeak').textContent =
+        'Peak frame level ' +
+        Math.max(...levels.map(l => l.db)).toFixed(1) +
+        ' dBFS · ' +
+        result.length +
+        ' holds. Pink marks protected frames. Clear Wide for two shapes.'
+      get('cueInstructions').textContent =
+        'Check the suggested drawings and review replacements before applying. Pink frames stay protected.'
+    } catch (error) {
+      get('cuePeak').textContent = error.message
+      get('cueLevels').hidden = true
+      apply.disabled = true
+      list.replaceChildren()
+      map.replaceChildren()
+      get('cueAll').hidden = get('cueClear').hidden = true
+      status.textContent = ''
+      cues = undefined
+    }
+  }
   file.onchange = async () => {
     const source = file.files[0]
     file.value = ''

@@ -3,6 +3,49 @@
   min-height: 0;
   overflow: auto;
 }
+#cueLocal {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  background: var(--well);
+  font-size: 12px;
+  border-radius: 6px;
+}
+#cueLocal summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: 600;
+}
+#cueLocal p {
+  margin: 8px 0;
+}
+#cueLocal label {
+  flex: 1;
+  white-space: nowrap;
+}
+#cueLocal .cueSource {
+  gap: 10px;
+}
+#cueLocal input,
+#cueLocal select {
+  display: block;
+  margin: 5px 0 0;
+  width: 100%;
+}
+#cueTrack {
+  max-width: 171px;
+}
+#cueAnalyze {
+  align-self: end;
+}
+#cueLevels {
+  width: 100%;
+  margin-top: 12px;
+  display: block;
+  background: #181b21;
+}
+#cuePeak:empty {
+  display: none;
+}
 #characterPanel details {
   border-bottom: 1px solid var(--line);
 }
@@ -157,6 +200,210 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+.actingTools {
+  margin: 9px 12px;
+}
+.actingWindow {
+  width: min(1050px, 96vw);
+  padding: 18px;
+}
+.actingWindow .heading span {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dim);
+}
+.actingBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 32%, 365px);
+  gap: 18px;
+}
+.actingBody aside {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  background: none;
+  border: none;
+}
+#mixStops {
+  margin-top: 16px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+#mixStops button {
+  flex: 1;
+  min-width: 0;
+  max-width: 113px;
+  padding: 3px;
+  background: #1a1d23;
+  border: 1px solid #41454f;
+  height: auto;
+  flex-direction: column;
+}
+#mixStops span {
+  width: 100%;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10px;
+}
+#mixStops button:hover,
+#mixStops button:focus-visible {
+  border-color: var(--gold);
+}
+#mixStops canvas {
+  width: 100%;
+}
+.actingBody aside:has(#mixStops) #actingPreview {
+  max-height: calc(86vh - 283px);
+}
+.actingBody section {
+  max-height: calc(90vh - 136px);
+  min-width: 0;
+  overflow: auto;
+  padding: 1px 8px 2px 2px;
+}
+.actingBody section p {
+  margin: 10px 0 0;
+  color: var(--dim);
+  line-height: 1.42;
+}
+.actingBody .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.actingBody .field {
+  margin: 4px 0 7px;
+}
+.actingWindow .actions {
+  margin-top: 12px;
+}
+#actingMessage {
+  flex: 1;
+  font-size: 12px;
+  color: #ffb299;
+}
+.actingScene {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #181a20;
+  border-radius: 7px;
+  overflow: hidden;
+}
+#actingPreview {
+  width: 100%;
+  max-height: calc(86vh - 182px);
+  object-fit: contain;
+}
+#actingCompare {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  background: #181b24cb;
+  font-size: 12px;
+}
+.actingFrame,
+#mixAxes label {
+  margin: 8px 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  color: var(--dim);
+}
+.actingFrame output,
+#mixAxes output {
+  min-width: 50px;
+  text-align: right;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.actingWindow input[type='range'] {
+  width: 100%;
+  margin: 10px 0;
+  height: 4px !important;
+}
+.actingWindow input[type='checkbox'] {
+  height: 16px !important;
+  accent-color: var(--gold);
+}
+.actingWindow input[type='number'],
+.actingWindow select {
+  min-width: 0;
+  width: 100%;
+  height: 30px !important;
+  font-size: 12px !important;
+}
+#mixGrid {
+  touch-action: none;
+  position: relative;
+  background: radial-gradient(ellipse at center, #394550, #22252c);
+  border: 1px solid #717780;
+  margin: 20px 12px 16px;
+  height: 135px;
+  cursor: crosshair;
+}
+#mixGrid:before,
+#mixGrid:after {
+  content: '';
+  position: absolute;
+  background: #8fcdb457;
+  width: 1px;
+  height: 100%;
+  left: 50%;
+}
+#mixGrid:after {
+  width: 100%;
+  height: 1px;
+  top: 50%;
+  left: 0;
+}
+#mixGrid span,
+#mixGrid button {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  min-height: 0;
+  border: 2px solid #b3dfdc;
+  border-radius: 50%;
+  padding: 0;
+  background: #304b55;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+#mixGrid span {
+  border: 2px solid #2a1d10;
+  box-shadow: 0 0 0 2px #ffbd60ad;
+  background: var(--gold);
+  width: 17px;
+  height: 17px;
+  pointer-events: none;
+  z-index: 2;
+}
+#mixGrid button:hover,
+#mixGrid button:focus-visible {
+  background: #b3dfdc;
+}
+#mixAxes label {
+  margin-top: 3px;
+}
+#mixNames {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+#mixNames label {
+  color: var(--dim);
+  font-size: 11px !important;
+  min-width: 0;
+}
+#mixNames select {
+  padding-left: 4px;
+  margin-top: 3px;
 }
 #rigPanel .rigWide {
   grid-template-columns: minmax(0, 1fr) auto;

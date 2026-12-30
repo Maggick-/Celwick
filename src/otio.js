@@ -1,5 +1,7 @@
 import { compile, newBoard } from './sequence.js'
 import { readReview, freshReview, revise } from './review.js'
+import { stemFrames } from './cuts.js'
+import { frameSample } from './audio.js'
 
 export const otioLimit = 4 * 1024 * 1024
 const requireValue = (ok, message) => {
@@ -37,12 +39,37 @@ export function proxyName(source, index) {
   return 'cw-' + String(index + 1).padStart(2, '0') + '-' + clean + '.webm'
 }
 
-// Export a real single-track OTIO timeline. The metadata namespace holds
+function audioTrack(seq, path) {
+  const { track, in: from, start, count } = seq.stem
+  const size = Math.min(count, frameSample(seq.length + 1, seq.fps) - start)
+  requireValue(size > 0, 'Move the dialogue stem inside the sequence before exporting.')
+  const children = []
+  if (start) children.push({ ...item('Gap.1', 'Lead-in'), source_range: range(0, start, 48000) })
+  children.push({
+    ...item('Clip.2', track.name),
+    source_range: range(from, size, 48000),
+    media_references: {
+      DEFAULT_MEDIA: {
+        OTIO_SCHEMA: 'ExternalReference.1',
+        name: track.name,
+        metadata: {},
+        target_url: path,
+        available_range: range(0, stemFrames(track), 48000),
+        available_image_bounds: null
+      }
+    },
+    active_media_reference_key: 'DEFAULT_MEDIA'
+  })
+  return { ...item('Track.1', 'Dialogue'), kind: 'Audio', children }
+}
+export const stemName = 'cw-dialogue.wav'
+
+// Export a picture track and an optional sample-accurate WAV. The metadata namespace holds
 // lightweight edit context only. Proxies always use relative, safe names.
-export function writeOtio(board, bundled = false) {
+export function writeOtio(board, bundled = false, names = {}) {
   const seq = compile(board)
   requireValue(seq.spans.length, 'Add at least one shot before exporting a timeline.')
-  const clips = seq.spans.map(s => {
+  const clips = seq.spans.map((s, cutIndex) => {
     const index = board.sources.findIndex(source => source.id === s.id)
     const source = board.sources[index]
     const { fps, length, name } = s.project
@@ -51,7 +78,7 @@ export function writeOtio(board, bundled = false) {
       OTIO_SCHEMA: 'ExternalReference.1',
       metadata: { celwick: { sourceId: s.id, order: index } },
       name,
-      target_url: (bundled ? 'media/' : '') + proxyName(source, index),
+      target_url: (bundled ? 'media/' : '') + (names[index] || proxyName(source, index)),
       available_range: range(0, length, fps),
       available_image_bounds: null
     }
@@ -66,6 +93,9 @@ export function writeOtio(board, bundled = false) {
           first: s.first,
           last: s.last,
           poster: s.poster,
+          dissolve: s.dissolve,
+          incoming: seq.spans[cutIndex - 1]?.dissolve,
+          cutIndex,
           sourceId: s.id,
           versionId: source.versionId || source.id
         }
@@ -85,6 +115,22 @@ export function writeOtio(board, bundled = false) {
       })
     return clip
   })
+  const edit = []
+  clips.forEach((clip, i) => {
+    edit.push(clip)
+    const t = seq.spans[i].dissolve
+    if (t)
+      edit.push({
+        OTIO_SCHEMA: 'Transition.1',
+        name: 'Cross dissolve',
+        metadata: {},
+        transition_type: 'SMPTE_Dissolve',
+        in_offset: rational(t.before, seq.fps),
+        out_offset: rational(t.after, seq.fps)
+      })
+  })
+  const children = [{ ...item('Track.1', 'Picture'), kind: 'Video', children: edit }]
+  if (seq.stem) children.push(audioTrack(seq, (bundled ? 'media/' : '') + (names.stem || stemName)))
   const data = JSON.stringify(
     {
       OTIO_SCHEMA: 'Timeline.1',
@@ -93,7 +139,7 @@ export function writeOtio(board, bundled = false) {
       global_start_time: rational(board.outputStart ?? 0, seq.fps),
       tracks: {
         ...item('Stack.1', 'tracks'),
-        children: [{ ...item('Track.1', 'Picture'), kind: 'Video', children: clips }]
+        children
       }
     },
     null,
@@ -131,6 +177,53 @@ function plain(node) {
   )
 }
 
+function readStem(track) {
+  plain(track)
+  requireValue(
+    !track.source_range && Array.isArray(track.children) && track.children.length <= 3,
+    'Remove audio track trims and simplify to one WAV.'
+  )
+  let start = 0,
+    audio
+  for (const clip of track.children) {
+    plain(clip)
+    if (clip.OTIO_SCHEMA === 'Gap.1') {
+      if (!audio) start += Math.round(times(clip.source_range).duration * 48000)
+      continue
+    }
+    requireValue(
+      !audio && ['Clip.1', 'Clip.2'].includes(clip.OTIO_SCHEMA),
+      'Use one audio clip with optional leading or trailing silence.'
+    )
+    const ref =
+      clip.OTIO_SCHEMA === 'Clip.1'
+        ? clip.media_reference
+        : clip.media_references?.[clip.active_media_reference_key ?? 'DEFAULT_MEDIA']
+    requireValue(
+      ref?.OTIO_SCHEMA === 'ExternalReference.1' && typeof ref.target_url === 'string',
+      'Choose an external WAV reference.'
+    )
+    const available = ref.available_range ? times(ref.available_range) : null
+    const take = times(clip.source_range ?? ref.available_range)
+    const from = Math.round((take.start - (available?.start || 0)) * 48000)
+    const count = Math.round(take.duration * 48000)
+    requireValue(
+      from >= 0 && count > 0 && (!available || from + count <= Math.round(available.duration * 48000)),
+      'Audio exceeds its available range.'
+    )
+    audio = {
+      start,
+      in: from,
+      count,
+      url: ref.target_url,
+      label: caption(basename(ref.target_url), 260) || 'Dialogue',
+      name: caption(clip.name, 80)
+    }
+  }
+  requireValue(audio, 'Add a WAV clip or remove the empty audio track.')
+  return audio
+}
+
 // Parse references as labels only. A separate explicit mapping resolves
 // each reference to an already opened project or a user-selected file.
 export function readOtio(text) {
@@ -146,29 +239,55 @@ export function readOtio(text) {
     'Expected an OTIO Timeline with a track stack.'
   )
   const tracks = data.tracks.children.filter(t => !(Array.isArray(t?.children) && !t.children.length))
-  const track = tracks[0]
+  const track = tracks.find(t => t?.kind === 'Video')
+  const sound = tracks.find(t => t?.kind === 'Audio')
   requireValue(
-    tracks.length === 1 &&
+    tracks.length === (sound ? 2 : 1) &&
+      (!sound || sound.OTIO_SCHEMA === 'Track.1') &&
       track?.OTIO_SCHEMA === 'Track.1' &&
       track.kind === 'Video' &&
       Array.isArray(track.children),
-    'Import one straight-cut Video track. Remove other tracks first.'
+    'Use one Video track and optionally one Audio track.'
   )
   requireValue(
     !data.tracks.source_range && !track.source_range,
     'Flatten stack or track trims before importing.'
   )
   requireValue(
-    track.children.length > 0 && track.children.length <= 64,
+    track.children.length > 0 && track.children.length <= 127,
     'Choose a timeline with 1–64 cuts.'
   )
   plain(data.tracks)
   plain(track)
   const references = new Map()
-  const cuts = track.children.map((clip, i) => {
+  const clips = []
+  const fades = new Map()
+  const rate = data.global_start_time?.rate ?? data.metadata?.celwick?.outputFps
+  for (const clip of track.children) {
+    if (clip?.OTIO_SCHEMA === 'Transition.1') {
+      requireValue(
+        clips.length && !fades.has(clips.length - 1) && clip.transition_type === 'SMPTE_Dissolve',
+        'Only straight cuts and SMPTE dissolves between shots are supported.'
+      )
+      const convert = value => {
+        const f = seconds(value) * (rate ?? clip.in_offset?.rate)
+        requireValue(
+          Number.isFinite(f) && f >= 0 && Math.abs(f - Math.round(f)) < 1e-5,
+          'Choose whole-frame dissolve offsets.'
+        )
+        return Math.round(f)
+      }
+      fades.set(clips.length - 1, { before: convert(clip.in_offset), after: convert(clip.out_offset) })
+    } else clips.push(clip)
+  }
+  requireValue(
+    clips.length <= 64 && !fades.has(clips.length - 1),
+    'Use at most 64 shots. Place transitions between two shots.'
+  )
+  const cuts = clips.map((clip, i) => {
     requireValue(
       ['Clip.1', 'Clip.2'].includes(clip?.OTIO_SCHEMA),
-      'Only straight cuts are supported. Remove gaps, transitions and nested sequences.'
+      'Only straight cuts and dissolves are supported. Remove gaps and nested sequences.'
     )
     plain(clip)
     const ref =
@@ -211,7 +330,15 @@ export function readOtio(text) {
       saved?.number === undefined
         ? freshReview()
         : readReview({ number: saved.number, state: saved.state, comment: saved.comment, history: [] })
-    return { key, offset, end, review, note: typeof note === 'string' ? note.slice(0, 500) : '', saved }
+    return {
+      key,
+      offset,
+      end,
+      review,
+      note: typeof note === 'string' ? note.slice(0, 500) : '',
+      saved,
+      dissolve: fades.get(i)
+    }
   })
   const fps = data.global_start_time?.rate ?? data.metadata?.celwick?.outputFps
   if (data.global_start_time) seconds(data.global_start_time)
@@ -227,6 +354,7 @@ export function readOtio(text) {
     fps,
     start,
     cuts,
+    ...(sound && { audio: readStem(sound) }),
     refs: [...references.values()].sort((a, b) => a.order - b.order)
   }
 }
@@ -241,7 +369,7 @@ export function suggestions(plan, sources) {
   })
 }
 
-export function conform(plan, mapping) {
+export function conform(plan, mapping, audio = plan.audio?.track, original) {
   const links = new Map()
   const sources = []
   for (const [index, ref] of plan.refs.entries()) {
@@ -254,18 +382,34 @@ export function conform(plan, mapping) {
     if (!sources.some(s => s.id === source.id)) sources.push(source)
     links.set(ref.key, source)
   }
-  const cuts = plan.cuts.map(c => {
+  const cuts = plan.cuts.map((c, i) => {
     const source = links.get(c.key)
     const first = 1 + Math.round(c.offset * source.project.fps),
       last = Math.round(c.end * source.project.fps)
     requireValue(last >= first, 'Clip is shorter than one frame at the chosen project rate.')
     const cut = { id: source.id, first, last, note: c.note, review: c.review }
+    if (c.dissolve) cut.dissolve = c.dissolve
     const s = c.saved
+    const previous = Number.isInteger(s?.cutIndex) ? original?.cuts[s.cutIndex] : undefined
+    if (
+      previous &&
+      previous.id === source.id &&
+      previous.first === s.first &&
+      previous.last === s.last &&
+      previous.review?.number === s.number
+    ) {
+      if (previous.approval) cut.approval = previous.approval
+      cut.review = { ...c.review, history: previous.review.history }
+    }
     if (Number.isInteger(s?.poster) && s.poster >= first && s.poster <= last) cut.poster = s.poster
     if (
       s?.number !== undefined &&
       (s.first !== first ||
         s.last !== last ||
+        s.dissolve?.before !== c.dissolve?.before ||
+        s.dissolve?.after !== c.dissolve?.after ||
+        s.incoming?.before !== plan.cuts[i - 1]?.dissolve?.before ||
+        s.incoming?.after !== plan.cuts[i - 1]?.dissolve?.after ||
         s.sourceId !== source.id ||
         s.versionId !== (source.versionId || source.id))
     ) {
@@ -287,6 +431,11 @@ export function conform(plan, mapping) {
     cuts,
     ...(plan.fps && { outputFps: plan.fps }),
     ...(plan.start && { outputStart: plan.start })
+  }
+  if (plan.audio) {
+    requireValue(audio, 'Locate the WAV for ' + plan.audio.label + '.')
+    const { start, in: from, count } = plan.audio
+    board.stem = { start, in: from, count, track: audio }
   }
   compile(board)
   return board

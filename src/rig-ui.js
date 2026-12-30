@@ -69,7 +69,8 @@ export function rigPanel({
         <button id="rigExport" class="secondary" title="Save this layer and all its descendants as JSON">Save rig…</button>
         <button id="rigImport" class="secondary" title="Add layers from a Celwick rig template">Add rig…</button>
       </div>
-      <p>Includes this layer and its children. Timing stays in frames.</p>
+        <label class="check"><input type="checkbox" id="rigKeepPalette">Keep swatch links</label>
+        <p>Includes this layer and its children. Variants and local overrides always keep their swatches.</p>
     </section>`
   const character = characterPanel({ state, commit, stop, toast, scenePoint, redraw })
   const parent = get('rigParent'),
@@ -89,17 +90,21 @@ export function rigPanel({
     pick.setAttribute('aria-pressed', String(on))
     canvas.classList.toggle('pickPivot', on)
   }
-  let thumbnailSet, thumbnailPalette
+  let thumbnailSet, thumbnailPalette, thumbnailOverrides, thumbnailHidden
   function thumbnailStrip(row, p, cel) {
     const strip = get('rigThumbs')
     strip.hidden = !row.library.length
     const items = row.library.slice(0, 9)
     const rebuild =
       thumbnailPalette !== p.palette ||
+      thumbnailOverrides !== row.overrides ||
+      thumbnailHidden !== row.hideInk ||
       items.length !== thumbnailSet?.length ||
       items.some((item, i) => thumbnailSet[i] !== item)
     if (rebuild) {
       thumbnailPalette = p.palette
+      thumbnailOverrides = row.overrides
+      thumbnailHidden = row.hideInk
       thumbnailSet = items
       strip.replaceChildren()
       items.forEach((item, i) => {
@@ -110,7 +115,7 @@ export function rigPanel({
         preview.width = 160
         preview.height = 80
         const g = preview.getContext('2d')
-        const source = raster(item, p)
+        const source = raster(item, p, row)
         // Find occupied pixels in a small proxy to make a mouth or hand legible.
         g.drawImage(source, 0, 0, 160, 80)
         const alpha = g.getImageData(0, 0, 160, 80).data
@@ -277,7 +282,7 @@ export function rigPanel({
     stop()
     const { project: p, index, frame } = state()
     try {
-      const data = new TextEncoder().encode(exportRig(p, index, frame))
+      const data = new TextEncoder().encode(exportRig(p, index, frame, get('rigKeepPalette').checked))
       const name = (p.layers[index].name.replace(/[^a-z0-9 _-]/gi, '_').trim() || 'Layer') + '.rig.json'
       if (await saveFile({ name, data })) toast('Rig template saved.')
     } catch (error) {

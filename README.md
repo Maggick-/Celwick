@@ -1,37 +1,45 @@
 # Celwick
 
-An open-source desktop editor for 2D animation on Windows and macOS. Draw poses, animate a cutout rig, synchronize dialogue, and assemble shots in a local sequence. The editor works offline. The source is [MIT licensed](LICENSE).
+An open-source desktop editor for 2D animation on Windows and macOS. Draw frame by frame, pose a cutout rig and move a camera through painted sets. Time your dialogue, compare revisions and deliver an edit with its media. The editor works offline. The source is [MIT licensed](LICENSE).
 
-**[Download Celwick 1.3 RC1](https://github.com/Maggick-/Celwick/releases/tag/v1.3.0-rc.1)** · [Feature guide](docs/FEATURES.md) · [Watch Petal · 2 seconds](https://github.com/Maggick-/Celwick/releases/download/v1.3.0-rc.1/Petal.webm) · [Roadmap](ROADMAP.md) · [Research](docs/RESEARCH.md)
+**[Download Celwick 1.7 RC1](https://github.com/Maggick-/Celwick/releases/tag/v1.7.0-rc.1)** · [Feature guide](docs/FEATURES.md) · [Watch Tidewatch · 3 seconds](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Tidewatch.webm) · [Roadmap](ROADMAP.md) · [Research](docs/RESEARCH.md)
 
-![Petal in Celwick with the falling petals, swinging lantern and ribbon on separate layers](docs/petal.png)
+![Tidewatch with the perspective stage, image cards, camera and top-down view](docs/cards.png)
 
 ## Get the desktop editor
 
 | Computer | Downloads | Status |
 | --- | --- | --- |
-| Windows x64 | [Portable ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.3.0-rc.1/Celwick-1.3.0-rc.1-win32-x64.zip) · [Setup](https://github.com/Maggick-/Celwick/releases/download/v1.3.0-rc.1/Celwick-1.3.0-rc.1-win32-x64-Setup.exe) | Extract the full folder and open `Celwick.exe`. The portable app passed local testing. The installer compiled and awaits a clean install test. |
-| Apple silicon Mac | [Mac arm64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.3.0-rc.1/Celwick-1.3.0-rc.1-darwin-arm64.zip) | Experimental. Archive structure and architecture checked on Windows. |
-| Intel Mac | [Mac x64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.3.0-rc.1/Celwick-1.3.0-rc.1-darwin-x64.zip) | Experimental. Archive structure and architecture checked on Windows. |
+| Windows x64 | [Portable ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Celwick-1.7.0-rc.1-win32-x64.zip) · [Setup](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Celwick-1.7.0-rc.1-win32-x64-Setup.exe) | Extract the full folder and open `Celwick.exe`. The portable app passed local testing. The installer compiled and awaits a clean install test. |
+| Apple silicon Mac | [Mac arm64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Celwick-1.7.0-rc.1-darwin-arm64.zip) | Experimental. Archive structure and architecture checked on Windows. |
+| Intel Mac | [Mac x64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Celwick-1.7.0-rc.1-darwin-x64.zip) | Experimental. Archive structure and architecture checked on Windows. |
 
-**All builds are unsigned.** Mac packages have not been launched on macOS or notarized. If your system blocks a candidate, use the [source build](#build-from-source). Review the [validation report](docs/VALIDATION.md) and [checksums](https://github.com/Maggick-/Celwick/releases/download/v1.3.0-rc.1/SHA256SUMS.txt).
+**All builds are unsigned.** Mac packages have not been launched on macOS or notarized. If your system blocks a candidate, use the [source build](#build-from-source). Review the [validation report](docs/VALIDATION.md) and [checksums](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/SHA256SUMS.txt).
 
-**Keep your originals.** Opening version 1, 2 or 3 projects migrates them to version 4 in memory. Save to a new file. Earlier releases cannot read version 4. **File → Recover a scene…** lists up to ten recent sessions stored on this device. Use named project files as your primary copies.
+**Keep your originals.** Opening a version 1–4 project upgrades it to version 5 in memory. Save to a new file. Earlier releases cannot read version 5. **File → Recover a scene…** lists up to ten recent sessions stored on this device. Use named project files as your primary copies.
 
-## Try the new tools
+## Build a shot from painted cards
 
-Open **File → Open Petal**, press **Space** and stop at frame 23. The lantern swings over a mountain lake. Each gust of petals can be regenerated from its seed. The ribbon has a painted seam and an editable bend. Select **Particles · petal → Layer FX → Particles…**, reverse the drift and bake a second take.
+Choose **File → Open Tidewatch · Cards** and press **Space**. Stop on frame 36 and open **Card stage**. Select the crate and drag it in the picture. Move its amber dot on the top view to change the depth. The crate has separate front, side and top paintings. The gulls use short animation strips and their own motion keys.
+
+Start a new shot to use your own images. Choose **Card stage → + Images** for individual pictures, or **Import folder…** for a location kit. Select a background and choose **Fit backdrop to camera move**. Add a cutout in front of the cels, choose a **Truck** or **Dolly in** preset and save a four-view check. Read [the illustrated card guide](docs/CARDS.md) for the input conventions, camera and set format.
+
+![Tidewatch playing in Celwick](docs/tidewatch.png)
+
+## Try the other tools
 
 | Workflow | First exercise |
 | --- | --- |
-| [Character contacts](docs/POSES11.md) | In **Cable Car**, move just the strap at frame 13. Watch the hand follow it. Adjust the elbow limit and check the reach warning. |
-| [Hand-drawn animation](docs/ART13.md) | Match corners on two contours. Paint cloth influence, adjust curl and bake a revised loop on a copy. Compare poses using tagged onion skins and shift and trace. |
-| [Backdrops and lighting](docs/STUDIO13.md) | Snap street lines to two vanishing points. Import an OpenRaster background. Give the fox a moonlit edge, then save the lighting setup for another shot. |
-| [Story review and editorial](docs/BOARD12.md) | Press **Q → Try example**. Approve a cut, change its trim, print a PDF and exchange a timeline with WebM proxies. |
-| [Render queue](docs/STUDIO13.md#pause-a-batch-and-resume-it-later) | Pause an export, reopen the board and reuse completed frames. Save a ZIP in cut order. |
-| [Dialogue and timing](docs/PERFORMANCE.md) | In **Sidelong Glance**, select Mouth and open **Cues… → Try sample**. Pin a hand-timed closure. Mix two WAVs for WebM. |
+| [Timing and retakes](docs/RETAKES.md) | On the fox leap, mark two contacts, shift a run of drawings with a tapered correction and print the timing sheet. |
+| [Acting](docs/ACTING.md) | In **Firefly**, adjust a pose with a nine-position control. Let the eyes lead the head. Try **Double Strap** to transfer a moving grip. |
+| [Contact and tracing](docs/POSES11.md) | Move the strap at frame 13 in **Cable Car**. Check the reach limit. Compare tagged drawings with shift and trace. |
+| [Ink and color](docs/INK.md) | Register scans against two shared points, create an editable fill boundary and change a swatch on just one instance of a rig. |
+| [Hand-drawn effects](docs/ART13.md) | In **Petal**, reverse the wind, rebake on a copy and paint the influence on a pinned ribbon. |
+| [Lighting](docs/STUDIO13.md) | Import a layered OpenRaster background. Give the fox a moonlit edge and save the recipe. |
+| [Dialogue](docs/ACTING.md#generate-mouth-cues) | Generate opening and closing suggestions from the level of a local WAV. Protect hand-timed closures. [Import external cues](docs/PERFORMANCE.md) for phoneme timing. |
+| [Review and delivery](docs/EDITORIAL17.md) | Press **Q → Try example**. Compare a retake, dissolve between shots, add a dialogue stem and refresh the proxy folder. [Pause a batch render](docs/STUDIO13.md#pause-a-batch-and-resume-it-later) and resume verified frames. |
 
-![Editing the fox's moonlight setup with a preview and connected operations](docs/lighting.png)
+![Mixing a facial expression in Firefly](docs/pose-mixer.png)
 
 ## Animate from scratch
 
@@ -40,7 +48,7 @@ Open **File → Open Petal**, press **Space** and stop at frame 23. The lantern 
 3. Press **V** to move a layer or **C** for the camera. **K** toggles a key. Open **Rig** for parenting, pivots and saved drawings. **Space** plays the shot.
 4. **Ctrl/⌘ S** saves the scene. **X** opens export. **Help → Customize shortcuts** changes letter commands. See the [complete inventory](docs/FEATURES.md).
 
-The candidate supports 480 frames, 48 layers, two WAV tracks and 32 MiB per scene. Boards store up to 64 cuts in 96 MiB. Desktop PNG archives stream to disk up to the ZIP32 limit. Other exports support 128 MiB. Mouth cues come from manual timing or CSV, JSON and Rhubarb files. Speech recognition is external.
+The candidate supports 480 frames, 48 drawing layers, 192 image cards, two WAV tracks and 32 MiB per scene. Boards store up to 64 cuts in 96 MiB. Desktop PNG archives stream to disk up to the ZIP32 limit. Other exports support 128 MiB. The built-in WAV analyzer measures volume. Speech recognition is external.
 
 ## Build from source
 
@@ -56,10 +64,10 @@ npm start
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Run the project, transform, timing, audio and export tests. |
-| `npm run test:studio` | Exercise eighteen end-to-end workflows with an installed Google Chrome and temporary loopback servers. |
+| `npm run test:studio` | Exercise 23 end-to-end workflows with an installed Google Chrome and temporary loopback servers. |
 | `npm run test:desktop` | Test the real Electron shell with isolated user data and controlled native dialog responses. Set `CELWICK_TEST_APP` to an executable to test a packaged build. |
 | `npm run preview` | Serve the renderer at [127.0.0.1:8758](http://127.0.0.1:8758/) for local Chrome development. |
-| `npm run package` | Build for the host in `dist/1.3.0-rc.1/`. On a Mac, append `-- x64` to target Intel. |
+| `npm run package` | Build for the host in `dist/1.7.0-rc.1/`. On a Mac, append `-- x64` to target Intel. |
 | `npm run package:mac-preview` | After packaging on Windows x64, assemble both experimental Mac ZIPs from checked Electron distributions. Requires Python 3. Set `PYTHON` to its path if needed. |
 | `npm run profile` | Measure render submission, frame pacing and JS heap samples on the fox scene. |
 | `npm run package:windows-zip` | Archive the packaged Windows x64 app and verify it with Python 3. |

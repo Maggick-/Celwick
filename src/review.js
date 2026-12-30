@@ -33,7 +33,9 @@ export function readReview(review = freshReview()) {
         r.last <= 480 &&
         typeof r.note === 'string' &&
         r.note.length <= 500 &&
-        ['Trim changed', 'Source replaced', 'Editor revised', 'New revision'].includes(r.reason)
+        ['Trim changed', 'Source replaced', 'Editor revised', 'New revision', 'Dissolve changed'].includes(
+          r.reason
+        )
     )
   ) {
     throw Error('Invalid shot revision history.')

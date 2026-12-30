@@ -54,7 +54,7 @@ test(
     const saved = page.waitForEvent('download')
     await page.click('header .save')
     const file = await readFile(await (await saved).path())
-    assert.equal(JSON.parse(file).version, 4)
+    assert.equal(JSON.parse(file).version, 5)
     await page.fill('#frame', '3')
     await page.locator('#frame').press('Enter')
     await page.setInputFiles('#openFile', {

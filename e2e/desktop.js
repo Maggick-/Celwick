@@ -37,6 +37,7 @@ test('desktop isolation, project round trip, cancellation and close protection',
   assert.match(page.url(), /^file:.*\/src\/index\.html$/)
   assert.deepEqual(await page.evaluate(() => [typeof require, typeof process]), ['undefined', 'undefined'])
   assert.deepEqual(await page.evaluate(() => Object.keys(window.celwick).sort()), [
+    'delivery',
     'endZip',
     'openProject',
     'saveFile',
@@ -97,6 +98,21 @@ test('desktop isolation, project round trip, cancellation and close protection',
       { timeout: 90000 }
     )
     .toBe(true)
+  // The native engine must produce an actual card picture at different depths.
+  await page.click('nav [data-menu=File]')
+  await page.click('#menu [data-action=harbor]')
+  await expect(page.locator('#title')).toHaveText('Tidewatch')
+  const imageAt = async n => {
+    await page.fill('#frame', String(n))
+    await page.locator('#frame').press('Enter')
+    return page.locator('#canvas').evaluate(c => c.toDataURL())
+  }
+  const start = await imageAt(1)
+  assert.ok(start.length > 30000)
+  assert.ok(start !== (await imageAt(60)))
+  await page.click('nav [data-action=cards]')
+  await expect(page.locator('#csCount')).toContainText('15 cards')
+  await page.click('#csCancel')
   await page.click('nav [data-menu=File]')
   await page.click('#menu [data-action=demo]')
   await expect(layers).toHaveCount(count)
@@ -154,6 +170,19 @@ test('desktop isolation, project round trip, cancellation and close protection',
   assert.equal(frames.readUInt16LE(frames.length - 12), 120)
   assert.ok(frames.includes('shot-03/frame-0048.png'))
   await page.click('#queueClose')
+  // Give one OS-chosen parent to the native incremental delivery writer.
+  await instance.evaluate(({ dialog }, parent) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [parent] })
+  }, scratch)
+  await page.click('#boardOtio')
+  for (const expected of ['3 written · 0 verified', '0 written · 3 verified']) {
+    await page.click('#otioFolder')
+    await expect(page.locator('#otioResult')).toContainText(expected, { timeout: 90000 })
+  }
+  const timeline = JSON.parse(await readFile(path.join(scratch, 'Celwick.otiod', 'content.otio'), 'utf8'))
+  assert.equal(timeline.tracks.children[0].children.length, 3)
+  assert.equal(timeline.metadata.celwick.delivery, '1.7')
+  await page.click('#otioClose')
   await page.click('#boardClose')
 
   await instance.evaluate(({ dialog }) => {

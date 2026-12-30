@@ -11,7 +11,7 @@ const ink = '#16273c',
 const colors = { draft: muted, review: '#8b5209', changes: '#b0402e', approved: '#076950' }
 const number = i => String(i + 1).padStart(2, '0')
 const utf8 = new TextEncoder()
-function pdf(pages) {
+export function pdf(pages) {
   const parts = [],
     offsets = [0]
   let size = 0
@@ -152,7 +152,7 @@ export async function contactSheet(seq, draw, signal, progress = () => {}) {
           700
         )
         label(s.project.name, 264, y + 43, 14, ink, 700, 296)
-        draw(thumbnail.getContext('2d'), s.start, s.poster)
+        draw(thumbnail.getContext('2d'), s.start, s.poster ?? s.first)
         block(28, y + 33, 216, 121, '#eaf0f6')
         g.drawImage(thumbnail, 28, y + 33, 216, 121)
         label(

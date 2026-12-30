@@ -21,22 +21,53 @@ import { reviewDialog, reviseField, states, freshReview } from './review.js'
 import { editorialDialog } from './editorial.js'
 import { contactSheet } from './contact.js'
 import { queueDialog } from './queue.js'
+import { makePreviewCache, fadeAt } from './cuts.js'
+import { savedThumbnail, compareRevisions, cutTools } from './reel.js'
 
-function screens(seq) {
+function screens(seq, cache) {
   const temp = document.createElement('canvas')
   const ctx = temp.getContext('2d')
-  return (target, n, poster) => {
+  return (target, n, poster, preview = false) => {
     const { span, frame } = position(seq, n)
-    const p = span.project
-    if (temp.width !== p.width || temp.height !== p.height) {
-      temp.width = p.width
-      temp.height = p.height
-    }
-    paint(ctx, p, poster ?? frame)
     const { width: w, height: h } = target.canvas
-    const k = Math.min(w / p.width, h / p.height)
     target.clearRect(0, 0, w, h)
-    target.drawImage(temp, (w - p.width * k) / 2, (h - p.height * k) / 2, p.width * k, p.height * k)
+    const draw = (p, f, alpha) => {
+      let picture = temp
+      if (preview && cache.stats().mib) {
+        const width = Math.ceil(p.width * cache.scale),
+          height = Math.ceil(p.height * cache.scale)
+        picture = cache.frame(p, f, width, height, () => {
+          const c = Object.assign(document.createElement('canvas'), { width, height })
+          if (cache.scale === 1) paint(c.getContext('2d'), p, f)
+          else {
+            if (temp.width !== p.width || temp.height !== p.height) {
+              temp.width = p.width
+              temp.height = p.height
+            }
+            paint(ctx, p, f)
+            c.getContext('2d').drawImage(temp, 0, 0, width, height)
+          }
+          return c
+        })
+      } else {
+        if (temp.width !== p.width || temp.height !== p.height) {
+          temp.width = p.width
+          temp.height = p.height
+        }
+        paint(ctx, p, f)
+      }
+      const k = Math.min(w / p.width, h / p.height)
+      target.globalAlpha = alpha
+      target.drawImage(picture, (w - p.width * k) / 2, (h - p.height * k) / 2, p.width * k, p.height * k)
+    }
+    const cross = poster === undefined && fadeAt(seq, n, span)
+    target.save()
+    if (cross) {
+      draw(cross.left.project, cross.a, 1 - cross.weight)
+      target.globalCompositeOperation = 'lighter'
+      draw(cross.right.project, cross.b, cross.weight)
+    } else draw(span.project, poster ?? frame, 1)
+    target.restore()
   }
 }
 
@@ -54,6 +85,7 @@ const markup = `
  <section id="cutDetail">
    <small id="cutLabel"></small><h2 id="cutName"></h2><p id="cutSource"></p>
    <button id="cutReview" title="Review this shot and inspect revision history"></button>
+   <div class="fxLine"><button id="cutToolsOpen" class="secondary">Edit & playback…</button><button id="cutCompare" title="Compare the current thumbnail with the last approval">Compare</button></div>
    <div class="pair"><label class="field">In<input type="number" id="cutIn" min="1"></label><label class="field">Out<input type="number" id="cutOut" min="1"></label></div>
    <label class="field">Shot notes<textarea maxlength="500" rows="2" id="cutNote" placeholder="Action, dialogue or timing…"></textarea></label>
    <div class="fxLine"><button id="cutEdit" class="secondary">Edit shot</button><button id="cutLink" title="Replace every cut using this source">Relink…</button></div>
@@ -95,12 +127,18 @@ export async function showBoard(active, edit, dirty) {
     version = 0,
     busy = false
   const history = []
+  const cache = makePreviewCache(96, c => {
+    c.width = 0
+  })
   const status = text => (el('cutMessage').textContent = text)
   const report = err => status(err.message)
   const existing = await draft(undefined, 'board')
   board = existing ? parseBoard(existing) : addSource(newBoard(), active)
   async function prepare(data) {
-    await loadImages({ layers: data.sources.flatMap(s => s.project.layers) })
+    await loadImages({
+      layers: data.sources.flatMap(s => s.project.layers),
+      stage: { images: data.sources.flatMap(s => s.project.stage?.images || []) }
+    })
   }
   await prepare(board)
   document.body.append(dlg)
@@ -151,6 +189,15 @@ export async function showBoard(active, edit, dirty) {
     el('cutOut').value = span.last
     el('cutNote').value = span.note
     el('cutReview').dataset.state = span.review.state
+    el('cutCompare').disabled =
+      !span.approval && !seq.spans.some(s => s.approval && s.review.number !== s.approval.number)
+    el('cutToolsOpen').textContent =
+      (span.dissolve
+        ? 'Dissolve ' + (span.dissolve.before + span.dissolve.after) + 'f'
+        : 'Edit & playback') +
+      (seq.stem ? ' ♪' : '') +
+      '…'
+    el('cutToolsOpen').title = 'Set a dissolve, add a WAV stem and manage preview cache'
     el('cutReview').textContent = 'r' + span.review.number + ' · ' + states[span.review.state]
     el('cutReview').title = span.review.comment || 'Set approval, write a review or see previous revisions'
   }
@@ -162,12 +209,12 @@ export async function showBoard(active, edit, dirty) {
     if (!seq.length) return
     const i = seq.spans.findIndex(s => s.end >= n)
     if (i !== selected) pick(i)
-    draw(stage.getContext('2d'), n)
+    draw(stage.getContext('2d'), n, undefined, true)
   }
   function rebuild(i = selected) {
     stop()
     seq = compile(board)
-    draw = screens(seq)
+    draw = screens(seq, cache)
     el('boardTitle').value = board.name
     el('cutStats').textContent =
       seq.width +
@@ -194,12 +241,12 @@ export async function showBoard(active, edit, dirty) {
       card.innerHTML = '<canvas width="252" height="142"></canvas><span></span><small></small>'
       card.title = s.note || s.project.name
       card.querySelector('span').textContent = String(index + 1).padStart(2, '0') + '   ' + s.project.name
-      card.lastChild.textContent = s.end - s.start + 1 + 'f'
+      card.lastChild.textContent = (s.dissolve ? '↝ ' : '') + (s.end - s.start + 1) + 'f'
       const tag = document.createElement('b')
       tag.dataset.state = s.review.state
       tag.textContent = 'r' + s.review.number + ' · ' + states[s.review.state]
       card.append(tag)
-      draw(card.firstChild.getContext('2d'), s.start, s.poster)
+      draw(card.firstChild.getContext('2d'), s.start, s.poster ?? s.first)
       card.onclick = () => {
         stop()
         show(s.start)
@@ -258,8 +305,22 @@ export async function showBoard(active, edit, dirty) {
     stop()
     const i = selected
     reviewDialog(board.cuts[i], seq.spans[i].project.name, updated => {
+      if (
+        updated.review.state === 'approved' ||
+        (updated.review.number > seq.spans[i].review.number &&
+          updated.review.history[0]?.state === 'approved')
+      )
+        updated.approval = savedThumbnail(seq.spans[i], draw)
       change({ ...board, cuts: board.cuts.map((c, k) => (k === i ? updated : c)) }, i)
     })
+  }
+  el('cutToolsOpen').onclick = () => {
+    stop()
+    cutTools(board, seq, selected, change, cache)
+  }
+  el('cutCompare').onclick = () => {
+    stop()
+    compareRevisions(seq, selected, draw, show)
   }
   el('cutPending').onclick = () => {
     stop()
@@ -298,7 +359,8 @@ export async function showBoard(active, edit, dirty) {
   el('cutRight').onclick = () => reorder(1)
   el('cutCopy').onclick = () => {
     const cuts = [...board.cuts]
-    cuts.splice(selected + 1, 0, { ...cuts[selected], review: freshReview() })
+    const { approval, dissolve, ...copy } = cuts[selected]
+    cuts.splice(selected + 1, 0, { ...copy, review: freshReview() })
     change({ ...board, cuts }, selected + 1)
   }
   el('cutRemove').onclick = () => {
@@ -410,7 +472,10 @@ export async function showBoard(active, edit, dirty) {
       const start = clock()
       function tick() {
         const n = from + Math.floor((clock() - start) * seq.fps)
-        if (n !== current) show(Math.min(n, seq.length))
+        if (n !== current) {
+          cache.played(Math.min(n, seq.length) - current)
+          show(Math.min(n, seq.length))
+        }
         if (n > seq.length) return stop()
         task.raf = requestAnimationFrame(tick)
       }
@@ -492,6 +557,7 @@ export async function showBoard(active, edit, dirty) {
   dlg.onclose = () => {
     stop()
     audio?.close()
+    cache.reset()
     dlg.remove()
   }
   dlg.onkeydown = e => {

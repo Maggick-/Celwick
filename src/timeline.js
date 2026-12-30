@@ -2,6 +2,7 @@ import { frames, hasArt, clamp } from './model.js'
 import { icon } from './icons.js'
 import { selection, source, moveRange, planMove, holdAt, advanceCel, rangeTracks } from './timing.js'
 import { cueEditor } from './cues.js'
+import { roles } from './retakes.js'
 
 const byId = id => document.getElementById(id)
 const rangeText = range => (range.start === range.end ? String(range.start) : range.start + '–' + range.end)
@@ -38,7 +39,7 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
   bar.innerHTML =
     '<button id="sheetToggle" title="Show exposure sheet" popovertarget="timingSheet">' +
     icon('frame', 15) +
-    'X-sheet</button>' +
+    'X-sheet</button><button data-action="retakes" id="retakeOpen" title="Mark poses, paste cycles, stretch time, adjust strokes and print timing">Timing…</button>' +
     '<div class="tGroup" id="cueTools"><button id="cueOpen" title="Map CSV or JSON timing to saved drawings">Cues…</button>' +
     '<button id="cuePin" title="Protect this hold from cue imports">Pin</button></div>' +
     '<div class="tGroup" id="stepGroup"><span>Step</span>' +
@@ -224,7 +225,20 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
         (row.visible === false ? ' muted' : '') +
         '">'
       const keys = frames(row.cels || {})
+      for (const n of frames(row.opacityKeys || {}))
+        html += '<span class="opacityTick" style="left:' + x(n) + 'px"></span>'
       if (!cam) {
+        for (const [n, m] of Object.entries(row.marks || {})) {
+          if (m.role && Object.hasOwn(roles, m.role))
+            html +=
+              '<span class="poseFlag ' +
+              m.role +
+              '" style="left:' +
+              x(+n) +
+              'px">' +
+              roles[m.role].slice(0, 1) +
+              '</span>'
+        }
         for (const n of row.onion?.tags || []) {
           html += '<span class="onionTagMark" style="left:' + x(n) + 'px"></span>'
         }
@@ -501,7 +515,7 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     }
     e.target.onlostpointercapture = () => (e.target.onpointermove = null)
   }
-  return { rebuild, playhead, bounds, advance, keydown, clear, reset }
+  return { rebuild, playhead, bounds, advance, keydown, clear, reset, range: () => range }
 }
 
 // This is another view of the live tracks. No exposure data is duplicated.

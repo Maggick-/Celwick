@@ -13,10 +13,12 @@
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="sequence.css" />
     <link rel="stylesheet" href="delivery.css" />
+    <link rel="stylesheet" href="cards.css" />
     <link rel="stylesheet" href="finish.css" />
     <link rel="stylesheet" href="rig.css" />
     <link rel="stylesheet" href="timing.css" />
     <link rel="stylesheet" href="audio.css" />
+    <link rel="stylesheet" href="retakes.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
@@ -24,8 +26,9 @@
       <div class="brand"><img src="mark.svg" alt="" />Celwick</div>
       <nav id="menuBar">
         <button data-menu="File">File</button><button data-menu="Edit">Edit</button
-        ><button data-menu="View">View</button><button data-action="sequence">Sequence</button
-        ><button data-menu="Help">Help</button>
+        ><button data-menu="View">View</button
+        ><button data-action="cards" title="Stage image cards in perspective">Card stage</button
+        ><button data-action="sequence">Sequence</button><button data-menu="Help">Help</button>
       </nav>
       <button id="project" data-action="settings" title="Scene settings">
         <span id="title"></span><i data-icon="down"></i>
@@ -148,7 +151,11 @@
           <div id="planes">
             <button data-plane="ink" class="current" title="Draw on the ink plane">Ink</button
             ><button data-plane="paint" title="Draw beneath ink">Paint</button>
+            <button data-plane="overlay" title="Draw above ink">Over</button>
+            <button data-plane="underlay" title="Draw beneath paint">Under</button>
+            <button data-plane="boundary" title="Invisible paint boundary">Fence</button>
           </div>
+          <button data-action="inkSetup" class="secondary" id="inkSetup">Ink and color…</button>
           <label class="slider" id="sizeLine"
             >Size<input id="radius" type="range" min="1" max="150" value="8" /><output
               id="radiusOut"
@@ -264,9 +271,12 @@
             <button data-menu="Layer" data-icon="dots" title="Layer actions"></button>
           </div>
         </div>
-        <label class="slider"
-          >Opacity<input id="opacity" type="range" min="0" max="100" /><output id="opacityOut"></output
-        ></label>
+        <div class="slider">
+          <label for="opacity">Opacity</label><input id="opacity" type="range" min="0" max="100" /><output
+            id="opacityOut"
+          ></output>
+          <button id="opacityKeys" title="Animate opacity" aria-label="Animate opacity">◇</button>
+        </div>
         <div id="rows"></div>
         <div id="layerBar">
           <button data-action="raise" data-icon="up" title="Raise layer"></button>

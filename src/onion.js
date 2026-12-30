@@ -1,4 +1,5 @@
 import { frames, heldAt } from './model.js'
+import { roles } from './retakes.js'
 
 export const defaultOnion = {
   mode: 'drawing',
@@ -13,8 +14,15 @@ export function onionSamples(row, frame, length, settings = row.onion ?? default
   const { before, after, mode, opacity, tags, shift = [0, 0, 0, 0] } = settings
   // A drawing hold has one exposure start. Skip that start when searching
   // backwards in drawing mode, but sample exact time in frame and tag modes.
-  const track = mode === 'drawing' ? frames(row.cels) : mode === 'tag' ? tags : null
-  const current = mode === 'drawing' ? (heldAt(row.cels, frame) ?? frame) : frame
+  const marked = Object.hasOwn(roles, mode)
+  const track = marked
+    ? frames(row.marks || {}).filter(n => row.marks[n].role === mode)
+    : mode === 'drawing'
+      ? frames(row.cels)
+      : mode === 'tag'
+        ? tags
+        : null
+  const current = mode === 'drawing' || marked ? (heldAt(row.cels, frame) ?? frame) : frame
   const samples = []
   for (const side of [-1, 1]) {
     const limit = side < 0 ? before : after
@@ -71,6 +79,7 @@ export function onionPanel(row, frame, length, preview, save) {
   const get = id => d.querySelector('#' + id)
   const form = d.querySelector('form')
   const fields = form.elements
+  for (const [role, label] of Object.entries(roles)) fields.mode.add(new Option(label + ' poses', role))
   get('oLayer').textContent = row.name + ' · Frame ' + frame
   const axes = ['x1', 'y1', 'x2', 'y2']
   for (const key of ['mode', 'before', 'after', 'opacity']) fields[key].value = start[key]

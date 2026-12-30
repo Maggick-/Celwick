@@ -1,4 +1,5 @@
 import { clamp, poseAt } from './model.js'
+import { actorMatrix } from './cards.js'
 import { worldMatrix, inverse, transformPoint, parentMatrix } from './rig.js'
 
 export function pressure(raw, curve) {
@@ -30,7 +31,8 @@ export function cameraMatrix(p, f, depth = 100, preview) {
   const b = (-scale / 100) * Math.sin((angle * Math.PI) / 180)
   const cx = p.width / 2 + (x * depth) / 100,
     cy = p.height / 2 + (y * depth) / 100
-  return [a, b, -b, a, p.width / 2 - a * cx + b * cy, p.height / 2 - b * cx - a * cy]
+  const m = [a, b, -b, a, p.width / 2 - a * cx + b * cy, p.height / 2 - b * cx - a * cy]
+  return p.stage?.enabled && p.stage.follow ? compose(m, actorMatrix(p, f)) : m
 }
 export function compose(a, b) {
   return [

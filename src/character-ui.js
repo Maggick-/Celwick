@@ -1,4 +1,5 @@
 import { poleSide } from './limb.js'
+import { poseController, gazeEditor, gripEditor, passEditor, cardTrackEditor } from './acting-ui.js'
 import { inverse, transformPoint, isPart, targetAt, activeContact, canParent } from './rig.js'
 import { cameraMatrix } from './drawing.js'
 import {
@@ -24,6 +25,12 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
   const block = document.createElement('div')
   block.id = 'characterPanel'
   block.innerHTML = `
+    <div class="rigPair actingTools">
+      <button id="poseController" class="secondary">Pose mixer…</button>
+      <button id="gazeEditor" class="secondary">Gaze…</button>
+      <button id="passEditor" class="secondary" style="grid-column:1/-1">Pass prop between hands…</button>
+      <button id="cardTracker" class="secondary" style="grid-column:1/-1" hidden>Track a card…</button>
+    </div>
     <details id="ikPanel">
       <summary>Two-bone IK <small id="ikMode"></small></summary>
       <section id="ikSetup">
@@ -62,6 +69,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
               <button id="ikRelease">Clear range</button>
             </div>
             <div id="ikRanges"></div>
+            <button id="gripEditor" class="secondary">Transfer grip…</button>
           </section>
         </details>
         <details id="limitPanel">
@@ -82,7 +90,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
     <details id="posePanel">
       <summary>Pose presets <small id="poseCount"></small></summary>
       <section>
-        <p>Store this branch’s motion and IK targets at the playhead. Drawings stay on their own tracks.</p>
+        <p>Store this branch’s pose. Key pose applies motion and IK. Pose mixer can also switch named drawings.</p>
         <div class="rigPair rigWide">
           <input id="poseName" type="text" aria-label="Pose name" maxlength="80" placeholder="Name this pose">
           <button class="secondary" id="poseSave">Save</button>
@@ -155,6 +163,8 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
     const row = p.layers[index],
       chain = row.chain,
       pin = targetAt(p, row, frame)
+    get('cardTracker').hidden = !p.stage?.enabled || !p.stage.cards.length
+    get('cardTracker').textContent = row.cardTrack ? 'Refresh card track…' : 'Track a card…'
     if (row !== previousRow || frame !== previousFrame || panel.hidden) mode(false)
     if (previousLayers !== p.layers || previousRow !== row) {
       const changed = previousRow?.id !== row.id
@@ -178,7 +188,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
         get('ikJoints').textContent = [row.name, elbow.name, end.name].join(' → ')
         for (const id of ['ikPick', 'ikSet', 'ikX', 'ikY', 'ikSwitch', 'ikBake'])
           get(id).disabled = row.locked || elbow.locked
-        for (const id of ['ikAttach', 'ikRelease', 'ikLimits', 'ikRelax'])
+        for (const id of ['ikAttach', 'ikRelease', 'ikLimits', 'ikRelax', 'gripEditor'])
           get(id).disabled = row.locked || elbow.locked || end.locked
         const prop = get('ikProp'),
           min = chain.limits?.min ?? 0,
@@ -200,13 +210,23 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
             '–' +
             interval.last +
             '  ·  ' +
-            (p.layers.find(r => r.id === interval.prop)?.name ?? 'Scene')
+            (p.layers.find(r => r.id === interval.prop)?.name ?? 'Scene') +
+            (interval.handoff ? ' → ' + p.layers.find(r => r.id === interval.handoff.prop)?.name : '')
           b.title = 'Select this range for editing or removal'
           b.onclick = () => selectContact(interval, frame, p.length)
           ranges.append(b)
         }
       }
       const book = row.poseBook ?? []
+      get('poseController').disabled = row.locked
+      get('poseController').title =
+        book.length < 2
+          ? 'Save two branch poses to blend them'
+          : 'Blend branch poses horizontally or on a grid'
+      get('gazeEditor').disabled = row.locked || !!chain || isPart(p, row.id) || !!row.pass
+      get('passEditor').disabled = row.locked || !!chain || isPart(p, row.id) || !!row.gaze
+      get('passEditor').textContent = row.pass ? 'Prop pass · on…' : 'Pass prop between hands…'
+      get('gazeEditor').textContent = row.gaze ? 'Gaze · on…' : 'Gaze…'
       get('poseCount').textContent = book.length ? String(book.length) : ''
       selectOptions(
         presets,
@@ -238,7 +258,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
     const contact = activeContact(row, frame)
     if (chain) {
       const label = p.layers.find(r => r.id === contact?.prop)?.name
-      get('ikAnchor').textContent = contact ? label || 'Scene' : 'Off'
+      get('ikAnchor').textContent = contact?.handoff ? 'Transfer' : contact ? label || 'Scene' : 'Off'
       selectContact(contact, frame, p.length)
     }
     previousFrame = frame
@@ -343,6 +363,24 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
       )
     )
   get('ikAttach').onclick = () => interval(false)
+  const openActing = dialog => () => {
+    stop()
+    const { project, index, frame } = state()
+    if (dialog === poseController && (project.layers[index].poseBook?.length ?? 0) < 2) {
+      get('posePanel').open = true
+      get('poseName').focus()
+      return toast('Save two poses on this layer first. Try the Firefly example for a ready-made grid.')
+    }
+    dialog(project, index, frame, (next, i) => {
+      if (state().project !== project) throw Error('The scene changed. Reopen this control.')
+      commit(next, i)
+    })
+  }
+  get('poseController').onclick = openActing(poseController)
+  get('gazeEditor').onclick = openActing(gazeEditor)
+  get('passEditor').onclick = openActing(passEditor)
+  get('cardTracker').onclick = openActing(cardTrackEditor)
+  get('gripEditor').onclick = openActing(gripEditor)
   get('ikRelease').onclick = () => interval(true)
   get('ikLimits').onclick = () =>
     run((p, i) => jointLimits(p, i, get('ikMin').valueAsNumber, get('ikMax').valueAsNumber))

@@ -1,4 +1,7 @@
-import { writeOtio, suggestions, conform, proxyName } from './otio.js'
+import { writeOtio, suggestions, conform, proxyName, stemName } from './otio.js'
+import { waveBytes } from './cuts.js'
+import { importWav } from './audio.js'
+import { updateProxies } from './proxy-folder.js'
 import { boardText, compile, boardLimit } from './sequence.js'
 import { parseProject, projectLimit } from './model.js'
 import { bundle, proxy, readEdit } from './bundle.js'
@@ -8,7 +11,9 @@ const markup = `
 <div class="heading"><h2>OpenTimelineIO</h2><button id="otioClose">Close</button></div>
 <section id="otioExport">
  <div class="exchangeTools"><button class="secondary" id="otioChoose">Import edit…</button><div class="right"><button id="otioSave">Save .otio</button><button class="primary" id="otioBundle">Bundle proxies · .otioz</button></div></div>
- <p>The edit includes shot notes, review comments and timing. A bundle adds full-length WebM proxies, including unmuted sound. For a separate .otio, save each proxy beside the timeline under its suggested name.</p>
+ <p>Includes notes, decisions, dissolves and timing. Bundles include full-length proxies with unmuted sound and any separate WAV stem. For a standalone .otio, save each file beside it using the suggested name.</p>
+ <button class="secondary" id="otioFolder">Update folder · .otiod…</button>
+ <p>Create or update Celwick.otiod in a chosen folder. Unchanged proxies keep their timestamps. Earlier versions stay in media. Choose an empty destination for a clean delivery.</p>
  <div class="mediaMap" id="otioProxies"></div>
 </section>
 <section id="otioImport" hidden>
@@ -20,6 +25,7 @@ const markup = `
 <p id="otioResult" role="status"></p>
 <div id="proxyWait" hidden><progress max="1"></progress><button>Cancel</button></div>
 <input type="file" id="otioInput" hidden accept=".otio,.otioz">
+<input type="file" id="otioStem" hidden accept=".wav">
 <input type="file" id="otioResolve" hidden accept=".celwick,.json">`
 
 export function editorialDialog(board, replace) {
@@ -50,7 +56,7 @@ export function editorialDialog(board, replace) {
   el('otioClose').onclick = () => d.close()
   el('otioBack').onclick = () => mode(false)
   el('otioChoose').onclick = () => el('otioInput').click()
-  el('otioBundle').disabled = el('otioSave').disabled = !board.cuts.length
+  el('otioFolder').disabled = el('otioBundle').disabled = el('otioSave').disabled = !board.cuts.length
   el('otioSave').onclick = async () => {
     try {
       const name = board.name + '.otio'
@@ -68,7 +74,7 @@ export function editorialDialog(board, replace) {
     el(id).append(section)
     return section
   }
-  async function render(name, project) {
+  async function render(name, project, folder = false) {
     if (controller) return
     controller = new AbortController()
     const wait = el('proxyWait')
@@ -81,13 +87,20 @@ export function editorialDialog(board, replace) {
         if (filename) status('Rendering ' + filename)
         wait.querySelector('progress').value = v
       }
+      if (folder) {
+        const done = await updateProxies(board, controller.signal, progress)
+        if (!done) return status('Cancelled.')
+        return status(
+          'Celwick.otiod · ' + done.written + ' written · ' + done.reused + ' verified and reused'
+        )
+      }
       const data = project
         ? await proxy(project, controller.signal, progress)
         : await bundle(board, controller.signal, progress)
       controller.signal.throwIfAborted()
       result(await saveFile({ name, data }), name)
     } catch (e) {
-      if (controller.signal.aborted) status('Cancelled.')
+      if (controller.signal.aborted || e.name === 'AbortError') status('Cancelled.')
       else report(e)
     } finally {
       controller = null
@@ -96,6 +109,21 @@ export function editorialDialog(board, replace) {
     }
   }
   el('otioBundle').onclick = () => render(board.name + '.otioz')
+  el('otioFolder').onclick = () => render('Celwick.otiod', null, true)
+  if (board.stem) {
+    const row = line('otioProxies', board.stem.track.name, stemName)
+    const b = document.createElement('button')
+    b.id = 'otioSaveStem'
+    b.textContent = 'Save WAV'
+    b.onclick = async () => {
+      try {
+        result(await saveFile({ name: stemName, data: waveBytes(board.stem.track) }), stemName)
+      } catch (e) {
+        report(e)
+      }
+    }
+    row.append(b)
+  }
   board.sources.forEach((s, i) => {
     if (!board.cuts.some(c => c.id === s.id)) return
     const name = proxyName(s, i)
@@ -109,7 +137,7 @@ export function editorialDialog(board, replace) {
   function preview() {
     el('otioApply').disabled = true
     try {
-      const test = compile(conform(plan, mapping))
+      const test = compile(conform(plan, mapping, plan.audio?.track, board))
       status(
         'Ready · ' +
           test.length +
@@ -124,6 +152,17 @@ export function editorialDialog(board, replace) {
   }
   function mapSources() {
     el('otioSources').replaceChildren()
+    if (plan.audio) {
+      const row = line(
+        'otioSources',
+        plan.audio.label,
+        plan.audio.track?.name || 'Choose the WAV for this stem'
+      )
+      const b = document.createElement('button')
+      b.textContent = 'Locate WAV…'
+      b.onclick = () => el('otioStem').click()
+      row.append(b)
+    }
     plan.refs.forEach((ref, i) => {
       const row = line(
         'otioSources',
@@ -169,6 +208,20 @@ export function editorialDialog(board, replace) {
       report(err)
     }
   }
+  el('otioStem').onchange = async e => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    el('otioImport').inert = true
+    try {
+      plan.audio.track = await importWav(file)
+      mapSources()
+    } catch (err) {
+      report(err)
+    } finally {
+      el('otioImport').inert = false
+    }
+  }
   el('otioResolve').onchange = async e => {
     const file = e.target.files[0]
     e.target.value = ''
@@ -191,7 +244,7 @@ export function editorialDialog(board, replace) {
   }
   el('otioApply').onclick = async () => {
     try {
-      const next = conform(plan, mapping)
+      const next = conform(plan, mapping, plan.audio?.track, board)
       boardText(next)
       d.close()
       await replace(next, 0)

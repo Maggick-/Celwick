@@ -1,5 +1,7 @@
 # Review a board and exchange an edit
 
+The [1.7 editorial guide](EDITORIAL17.md) adds a side-by-side comparison, wipe, dissolves, a separate dialogue track, folder updates and memory controls.
+
 Press **Q** for the [sequence editor](SEQUENCE.md). **Try example** loads three shots. **Undo** restores the previous board. Save a named `.celboard` copy before handing work to another editor.
 
 ![A three-cut board in Celwick with shot review controls](board12.png)
@@ -22,6 +24,7 @@ Choose **OTIO…** and pick a delivery format.
 
 - **Save .otio** writes an OpenTimelineIO timeline. Use **Save proxy** once per source, keeping the suggested filenames beside the timeline.
 - **Bundle proxies · .otioz** packages the edit and the WebM files into one archive. Repeated shots share a single proxy. Check that the destination editor supports OTIO bundles and the proxy codecs.
+- **Update folder · .otiod…** writes the timeline and verifies existing proxies before encoding replacements. Select an empty parent folder if old media should stay private.
 
 **Check material outside the cut before sharing.** Each proxy contains the full scene, including unmuted audio. Both formats carry shot and review notes and the current decision. Keep the original board for artwork and the complete local review history.
 
@@ -33,7 +36,7 @@ The edit has a single video track. For example, source frames 10–24 at 30 fps 
 2. Check every proposed match. Source IDs and unambiguous filenames help suggest matches. **Locate…** lets you choose a project manually. Each repeated reference needs one choice. Celwick treats external links as labels and never follows them.
 3. Resolve missing or short sources before clicking **Load edit**. Celwick replaces the sequence as a single undoable step. A changed trim or source version reopens review for the affected cut. Recheck notes after an external edit because other applications may discard custom metadata.
 
-The supported interchange is up to 64 straight cuts on one video track at an integer board rate of 1–60 fps. Celwick converts source endpoints in seconds to the nearest project frame and accounts for the reference's available start. Gaps, transitions, retiming effects, disabled items, nested edits, track trims and additional populated tracks require a simpler source timeline. Separate audio tracks are outside this scope. If import fails the current assembly stays intact.
+Celwick accepts up to 64 cuts on one video track at an integer board rate of 1–60 fps. It converts source endpoints in seconds to the nearest project frame and accounts for the reference's available start. Version 1.7 supports SMPTE dissolves with sufficient handles and one audio track with a WAV clip and optional silence before and after it. Video gaps, other transitions, retiming effects, disabled items, nested edits, track trims and additional populated tracks require a simpler source timeline. If import fails the current assembly stays intact.
 
 ## Validation
 
@@ -60,7 +63,9 @@ otio.adapters.write_to_file(edit, "dist/board-review-rt.otio")
 
 Open `dist/board-review.celboard` and import `dist/board-review-rt.otio` to inspect the result. Expect 144 frames at 24 fps, with the final two cuts sharing the same 30 fps project.
 
-## Further features to investigate
+## Original research proposals
+
+Version 1.7 implements the first, third and fourth exercises within the limits in the [editorial guide](EDITORIAL17.md). Studio print templates and third-party editor trials remain open.
 
 | Direction | Smallest useful validation | Reference |
 | --- | --- | --- |

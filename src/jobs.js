@@ -1,5 +1,6 @@
 import { serialize } from './model.js'
 import { position } from './sequence.js'
+import { fadeAt } from './cuts.js'
 
 const text = new TextEncoder()
 const hash = async bytes =>
@@ -13,18 +14,24 @@ export const digest = async bytes => hash(typeof bytes === 'string' ? text.encod
 export async function planSequence(seq) {
   const sources = new Map()
   const jobs = []
-  for (const [index, span] of seq.spans.entries()) {
+  for (const span of seq.spans) {
     const { project: p } = span
     if (!sources.has(p)) {
       const data = serialize({ ...p, audio: undefined, audio2: undefined })
-      sources.set(p, await digest(['celwick-render-1.3.0', seq.width, seq.height, data].join('/')))
+      sources.set(p, await digest(['celwick-render-1.7.0', seq.width, seq.height, data].join('/')))
     }
+  }
+  for (const [index, span] of seq.spans.entries()) {
+    const p = span.project
     const frames = []
     for (let n = span.start; n <= span.end; n++) {
       const { frame } = position(seq, n)
+      const t = fadeAt(seq, n, span)
       frames.push({
         n,
-        key: sources.get(p) + '/' + frame,
+        key: t
+          ? [sources.get(t.left.project), t.a, sources.get(t.right.project), t.b, t.weight].join('/')
+          : sources.get(p) + '/' + frame,
         name:
           'shot-' +
           String(index + 1).padStart(2, '0') +

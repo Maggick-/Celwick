@@ -3,6 +3,10 @@ import { validateAudio } from './audio.js'
 import { validateEffects } from './effects.js'
 import { validateVariants, validateStrip } from './finish.js'
 import { validateParticles } from './particles.js'
+import { validateStage, trimSet } from './cards.js'
+import { validateOpacity } from './opacity.js'
+import { validateMarks } from './retakes.js'
+import { planes, validateGrain, validateInk } from './ink.js'
 
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 export const inks = [
@@ -70,7 +74,7 @@ export function createProject(
   background = '#ffffff'
 ) {
   return {
-    version: 4,
+    version: 5,
     name,
     width,
     height,
@@ -196,9 +200,14 @@ export function resize(project, length) {
     ...project,
     length,
     camera: { keys: trim(project.camera.keys) },
+    ...(project.stage ? { stage: trimSet(project.stage, length) } : {}),
     layers: project.layers.map(r => ({
       ...r,
       ...(r.cuePins ? { cuePins: r.cuePins.filter(n => n <= length) } : {}),
+      ...(r.opacityKeys
+        ? { opacityKeys: Object.keys(trim(r.opacityKeys)).length ? trim(r.opacityKeys) : undefined }
+        : {}),
+      ...(r.marks ? { marks: trim(r.marks) } : {}),
       ...(r.onion ? { onion: { ...r.onion, tags: r.onion.tags.filter(n => n <= length) } } : {}),
       ...(r.chain?.contacts
         ? {
@@ -255,7 +264,7 @@ export function parseProject(text) {
   } catch {
     throw new Error('Cannot read this file as a Celwick project.')
   }
-  check([1, 2, 3, 4].includes(p?.version), 'Unsupported project. Open a version 1–4 .celwick file.')
+  check([1, 2, 3, 4, 5].includes(p?.version), 'Unsupported project. Open a version 1–5 .celwick file.')
   const integer = (n, a, b) => Number.isInteger(n) && n >= a && n <= b
   const num = (n, a, b) => Number.isFinite(n) && n >= a && n <= b
   const label = n => typeof n === 'string' && n.trim().length > 0 && n.length <= 80
@@ -283,7 +292,8 @@ export function parseProject(text) {
     for (const r of p.layers)
       Object.assign(r, { mask: null, blend: 'source-over', invert: false, depth: 100 })
   }
-  p.version = 4
+  p.version = 5
+  if (p.stage !== undefined) validateStage(p.stage, p.length)
   validateAudio(p)
   check(Array.isArray(p.palette) && integer(p.palette.length, 1, 60))
   const swatches = new Set()
@@ -334,8 +344,11 @@ export function parseProject(text) {
   let points = 0
   for (const row of p.layers) {
     check(object(row) && label(row.name) && color(row.color) && num(row.opacity, 0, 100))
+    validateOpacity(row, p.length)
     check(typeof row.visible === 'boolean' && typeof row.locked === 'boolean')
     validateParticles(row.particles)
+    validateMarks(row, p.length)
+    validateInk(row, swatches)
     if (row.onion !== undefined) {
       const o = row.onion
       if (o?.shift !== undefined)
@@ -345,7 +358,7 @@ export function parseProject(text) {
         )
       check(
         object(o) &&
-          ['frame', 'drawing', 'tag'].includes(o.mode) &&
+          ['frame', 'drawing', 'tag', 'contact', 'key', 'extreme', 'breakdown'].includes(o.mode) &&
           integer(o.before, 0, 6) &&
           integer(o.after, 0, 6) &&
           integer(o.opacity, 1, 100) &&
@@ -403,7 +416,8 @@ export function parseProject(text) {
             num(s.opacity, 1, 100)
         )
         if (s.swatch !== undefined) check(swatches.has(s.swatch))
-        if (s.plane !== undefined) check(['ink', 'paint'].includes(s.plane))
+        if (s.plane !== undefined) check(planes.includes(s.plane))
+        validateGrain(s)
         if (s.tolerance !== undefined) check(integer(s.tolerance, 0, 255))
         if (s.gap !== undefined) check(s.tool === 'fill' && integer(s.gap, 0, 20))
         check(Array.isArray(s.points) && s.points.length > 0)

@@ -27,10 +27,13 @@ import {
   expressionDemo
 } from './rig.js'
 import { rigPanel } from './rig-ui.js'
+import { opacityAt, opacityDialog, setOpacity } from './opacity.js'
 import { cableDemo } from './cable.js'
+import { firefly, doubleStrap } from './acting-demo.js'
 import { onionPanel } from './onion.js'
 import { ravineDemo } from './ravine.js'
 import { petalDemo } from './petal.js'
+import { harborDemo } from './tidewatch.js'
 import { finishPanel } from './finish-ui.js'
 import { effectEditor } from './effects.js'
 import { editLight } from './light-ui.js'
@@ -52,6 +55,9 @@ import {
 import { paint, raster, loadImages, importImage, resetCache } from './render.js'
 import { icon } from './icons.js'
 import { timeline } from './timeline.js'
+import { retakePanel } from './retakes-ui.js'
+import { inkPanel } from './ink-ui.js'
+import { scanPanel } from './scans.js'
 import { draft, saveFile, snapshot } from './storage.js'
 import { recovery, customKeys, binding, updateHints, keyHint } from './workspace.js'
 import { showBoard } from './board.js'
@@ -86,6 +92,7 @@ const menus = {
     ['image', 'Import image…'],
     ['backdrop', 'Full-size background…'],
     ['ora', 'Import OpenRaster…'],
+    ['scans', 'Clean scanned drawings…'],
     ['audio', 'Import WAV…'],
     null,
     ['settings', 'Scene settings…'],
@@ -94,7 +101,10 @@ const menus = {
     ['demo', 'Open Windward example'],
     ['expression', 'Open Sidelong Glance rig'],
     ['cable', 'Open Cable Car · IK'],
+    ['firefly', 'Open Firefly · Acting'],
+    ['doubleStrap', 'Open Double Strap · Handoff'],
     ['petal', 'Open Petal'],
+    ['harbor', 'Open Tidewatch · Cards'],
     ['ravine', 'Open Across the Ravine']
   ],
   Edit: [
@@ -102,6 +112,8 @@ const menus = {
     ['redo', 'Redo', 'Ctrl Shift Z'],
     null,
     ['copy', 'Copy drawing', 'Ctrl C'],
+    ['retakes', 'Timing and exposure sheet…'],
+    ['inkSetup', 'Ink and color…'],
     ['paste', 'Paste drawing', 'Ctrl V'],
     ['blank', 'Insert blank cel', 'F7'],
     ['duplicate', 'Duplicate drawing', 'F6'],
@@ -116,6 +128,7 @@ const menus = {
     ['camera', 'Animate camera', 'C'],
     ['guides', 'Composition guides', 'G'],
     ['guidePrefs', 'Drawing guide settings…'],
+    ['cards', 'Card stage…'],
     ['onion', 'Onion skin', 'N'],
     ['onionOptions', 'Onion skin settings…'],
     ['loop', 'Loop playback', 'L']
@@ -153,6 +166,7 @@ let tool = 'brush',
 let guideOptions = getGuides()
 guideOverlay($('guides'), guideOptions)
 let plane = 'ink',
+  pencilGrain,
   swatch = project.palette[0].id,
   selection = -1,
   oversize = false
@@ -297,8 +311,11 @@ function choosePlane(next) {
 }
 for (const b of all('[data-plane]'))
   b.onclick = () => {
+    // Fence edits stay on the invisible construction plane when leaving it.
+    if ((plane === 'boundary') !== (b.dataset.plane === 'boundary')) selection = -1
     choosePlane(b.dataset.plane)
     if (tool === 'points' && selectedStroke()) patchStroke({ plane })
+    else paintCanvas()
   }
 for (const [key, name, min, max] of [
   ['x', 'X (px)', -20000, 20000],
@@ -365,7 +382,7 @@ function editable(requireVisible = true) {
     toast('Unlock this layer to edit it.')
     return false
   }
-  if (requireVisible && (!row().visible || !groupOpacity(project, index))) {
+  if (requireVisible && (!row().visible || !groupOpacity(project, index, frame))) {
     toast('Show this layer to draw on it.')
     return false
   }
@@ -572,6 +589,7 @@ function paintCanvas() {
     onion: (onion || !!onionPreview) && !playing,
     onionPreview,
     ink: gesture?.ink,
+    boundaries: !playing && plane === 'boundary',
     edit,
     pose: camera ? null : gesture?.pose,
     camera: camera ? gesture?.pose : null
@@ -599,6 +617,13 @@ function paintCanvas() {
 }
 function render() {
   paintCanvas()
+  const value = Math.round(opacityAt(row(), frame))
+  $('opacity').value = value
+  $('opacityOut').textContent = value + '%'
+  $('opacityKeys').disabled = row().locked
+  $('opacityKeys').textContent = row().opacityKeys?.[frame] ? '◆' : '◇'
+  $('opacityKeys').classList.toggle('keyed', !!row().opacityKeys)
+  slider($('opacity'))
   $('frame').value = frame
   tracks.playhead(frame)
   sound.playhead(frame)
@@ -622,7 +647,7 @@ function thumbs() {
     const g = c.getContext('2d')
     g.clearRect(0, 0, c.width, c.height)
     if (!cel) return
-    g.drawImage(raster(cel, project), 0, 0, c.width, c.height)
+    g.drawImage(raster(cel, project, project.layers[i]), 0, 0, c.width, c.height)
   })
 }
 function layerList() {
@@ -684,10 +709,7 @@ function refresh() {
   $('frame').max = project.length
   $('length').textContent = '/ ' + project.length
   $('fps').textContent = project.fps + ' fps'
-  $('opacity').value = row().opacity
-  $('opacityOut').textContent = row().opacity + '%'
   $('opacity').disabled = row().locked
-  slider($('opacity'))
   disable('raise', !index)
   disable('lower', index === project.layers.length - 1)
   disable('trash', project.layers.length === 1 || row().locked)
@@ -751,7 +773,16 @@ function pickStroke(e) {
   const local = penPoint(e)
   const [a, b] = displayMatrix(project, index, frame)
   const cel = activeCel()
-  const hit = hitTest(cel?.strokes || [], local, 7 / (zoom * Math.hypot(a, b)), selection)
+  const candidates = (cel?.strokes || [])
+    .map((s, i) => ({ s, i }))
+    .filter(({ s }) => (s.plane === 'boundary') === (plane === 'boundary'))
+  const hit = hitTest(
+    candidates.map(c => c.s),
+    local,
+    7 / (zoom * Math.hypot(a, b)),
+    candidates.findIndex(c => c.i === selection)
+  )
+  if (hit) hit.stroke = candidates[hit.stroke].i
   selection = hit?.stroke ?? -1
   finish.point(hit?.point)
   if (!hit) {
@@ -787,6 +818,8 @@ viewport.onpointerdown = e => {
     return
   }
   if (!pan && tool !== 'camera' && !editable()) return
+  if (!pan && plane === 'boundary' && tool === 'fill')
+    return toast('Choose Paint before filling. Fence guides are invisible in exports.')
   if (!pan && tool === 'points') return pickStroke(e)
   viewport.setPointerCapture(e.pointerId)
   gesture = { id: e.pointerId, x, y }
@@ -802,6 +835,8 @@ viewport.onpointerdown = e => {
       plane
     }
     if (selectedSwatch()) gesture.ink.swatch = swatch
+    if (pencilGrain && ['brush', 'line'].includes(tool) && plane !== 'boundary')
+      gesture.ink.grain = pencilGrain
     if (tool === 'fill') gesture.ink.tolerance = +$('tolerance').value
     if (tool === 'fill' && +$('gap').value) gesture.ink.gap = +$('gap').value
   }
@@ -863,17 +898,21 @@ viewport.onlostpointercapture = e => {
     render()
   }
 }
+$('opacityKeys').onclick = () => {
+  stop()
+  if (!row().locked) opacityDialog(row(), frame, project.length, change)
+}
 $('opacity').oninput = e => {
   slider(e.target)
   $('opacityOut').textContent = e.target.value + '%'
   paint(
     ctx,
-    editRow(project, index, r => (r.opacity = +e.target.value)),
+    editRow(project, index, r => setOpacity(r, frame, +e.target.value)),
     frame,
     { index, onion }
   )
 }
-$('opacity').onchange = e => change(r => (r.opacity = +e.target.value))
+$('opacity').onchange = e => change(r => setOpacity(r, frame, +e.target.value))
 $('ease').onchange = e => updateTiming({ ease: e.target.value })
 $('channel').onchange = motionUI
 $('showPath').onchange = () => {
@@ -1027,7 +1066,10 @@ async function action(key) {
         'open',
         'expression',
         'cable',
+        'firefly',
+        'doubleStrap',
         'petal',
+        'harbor',
         'ravine',
         'sync',
         'window'
@@ -1049,6 +1091,15 @@ async function action(key) {
         }
         break
       }
+      case 'firefly':
+      case 'doubleStrap':
+        resetCache()
+        if (key === 'firefly') replaceScene(firefly(), 3)
+        else replaceScene(doubleStrap(), 5)
+        panel('rigPanel')
+        paintCanvas()
+        scheduleDraft()
+        break
       case 'cable':
         resetCache()
         replaceScene(cableDemo(), 4)
@@ -1062,6 +1113,18 @@ async function action(key) {
         panel('rigPanel')
         scheduleDraft()
         break
+      case 'cards': {
+        const { cardStudio } = await import('./card-studio.js')
+        cardStudio(project, frame, (p, f) => commit(p, index, f))
+        break
+      }
+      case 'harbor': {
+        const p = harborDemo()
+        await loadImages(p)
+        replaceScene(p)
+        scheduleDraft()
+        break
+      }
       case 'petal':
         resetCache()
         replaceScene(petalDemo(), 0)
@@ -1133,6 +1196,24 @@ async function action(key) {
       case 'palette':
       case 'newColor':
         await editColor(key === 'newColor')
+        break
+      case 'retakes':
+        retakePanel(state(), tracks.range(), selection, commit, seek, saveFile)
+        break
+      case 'scans':
+        scanPanel(state(), commit)
+        break
+      case 'inkSetup':
+        inkPanel(state(), selection, pencilGrain, (next, grain, nextPlane) => {
+          pencilGrain = grain
+          if (nextPlane) {
+            selection = -1
+            choosePlane(nextPlane)
+          }
+          if (next !== project) commit(next)
+          else paintCanvas()
+          $('inkSetup').textContent = grain ? 'Ink and color · Textured' : 'Ink and color…'
+        })
         break
       case 'removeStroke':
         patchStroke(null)
@@ -1281,12 +1362,21 @@ async function action(key) {
         if (tool === 'points' && selectedStroke()) patchStroke(null)
         else if (tool === 'camera') {
           if (project.camera.keys[frame]) toggleKey()
-        } else if (row().cels[frame] && editable(false)) change(r => delete r.cels[frame])
+        } else if (row().cels[frame] && editable(false))
+          change(r => {
+            delete r.cels[frame]
+            if (r.marks) {
+              r.marks = { ...r.marks }
+              delete r.marks[frame]
+            }
+          })
         break
       case 'key':
         toggleKey()
         break
       case 'resetTool':
+        pencilGrain = undefined
+        $('inkSetup').textContent = 'Ink and color…'
         if (tool === 'move' || tool === 'camera')
           updatePose({ x: 0, y: 0, angle: 0, scale: 100, ease: 'linear', bend: 0, channels: {} })
         else if (tool === 'hand') fit()

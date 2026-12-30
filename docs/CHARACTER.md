@@ -1,5 +1,7 @@
 # Posing a character
 
+For pose sliders, a two-axis controller, live gaze targets, passing a prop between hands or following a point on a stage card, see [Acting and prop control](ACTING.md).
+
 Open **File → Open Cable Car · IK**. This editable, 48-frame shot follows a courier holding a swaying strap. The courier's torso rotates separately from the strap. The arm bends to keep the glove on the grip.
 
 ![Cable Car at frame 13 with shoulder, elbow and wrist guides visible](cable.png)

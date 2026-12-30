@@ -1,6 +1,27 @@
 # Celwick roadmap
 
-**1.3.0-rc.1** includes the planned 1.1, 1.2 and 1.3 features. It remains a release candidate while the platform checks below are open. See [what is in the editor](docs/FEATURES.md), [what passed locally](docs/VALIDATION.md) and [the research backlog](docs/RESEARCH.md).
+**1.7.0-rc.1** combines all four planned milestones with a new [2.5D card stage](docs/CARDS.md). See [the full feature list](docs/FEATURES.md), [local validation](docs/VALIDATION.md) and [production experiments](docs/RESEARCH.md). The platform checks below remain open.
+
+## Delivered through 1.7
+
+| Milestone | Try it | Result to check |
+| --- | --- | --- |
+| 1.4 · Timing | [Stretch a 24-frame walk to 32 frames](docs/RETAKES.md), label contacts, paste a ping-pong cycle and adjust several drawings at once. | Confirm held drawings, protected closures and selected keys. Print a 96-frame exposure sheet in four pages for a single layer at 24 fps. |
+| 1.5 · Acting | [Firefly and Double Strap](docs/ACTING.md) demonstrate the pose slider and grid, delayed gaze and grip transfers. Generate local WAV suggestions. | Follow the moving target, bake the result and protect a hand-timed mouth closure. Level analysis estimates opening. Phonetic recognition remains external. |
+| 1.6 · Ink | [Compare two scans and color two copies differently](docs/INK.md). Create editable fences, texture a line and erase on a separate plane. | Two-point registration corrects the test offset to within two pixels. The other rig's colors stay intact. |
+| 1.7 · Editorial | [Wipe between thumbnails, animate opacity, insert a dissolve and update proxies](docs/EDITORIAL17.md). | A 12-frame dissolve and WAV stem at sample 24,037 survive the OTIO library check. Unchanged media are reused. |
+| 1.7 · Sets | [Tidewatch](docs/CARDS.md) uses 15 pieces, independently keyed gulls and a three-view crate. Load a folder of images or a placement manifest. | Compare the fixed and moving camera. Check card attachments, foreground overlap, backdrop coverage and a saved set in a new shot. |
+
+## Proposed milestones
+
+The [24 experiments](docs/RESEARCH.md#twenty-four-new-experiments) have references and artist acceptance checks. The order prioritizes set revisions because a location can appear in many shots. These are planning targets without release dates.
+
+| Target | Focus | First production test |
+| --- | --- | --- |
+| 1.8 · Set revisions | Card groups, shared sets, live anchors, floor contact, edge checks and image sequences. | Change one recurring location in six shots. Keep one local variation. Find the first frame with an exposed background edge. |
+| 1.9 · Depth and occlusion | Depth per character, holdout mattes, relief, camera projection, hinged props and local light spill. | Reach behind a shelf, lift a prop and bring it in front of the body. Inspect fingers and the background under a moving light. |
+| 2.0 · Cinematography | Multiple camera takes, framing locks, focus, mist, shake and selective blur. | Use one location for a wide, close-up and reverse shot. Change focus without softening ink on the subject. |
+| 2.1 · Studio exchange | Editable Blender handoff, object and depth passes, image sequences, moving comparisons, texture proxies and effect templates. | Match three camera views on another workstation. Rebuild a composite from separate passes and check full-resolution delivery. |
 
 ## Delivered through 1.3
 
@@ -9,17 +30,6 @@
 | 1.1 · Revisions | [Move the Cable Car strap at frame 13](docs/POSES11.md). Limit the elbow, lift a pin, then compare tagged drawings with offsets. [Approve a cut](docs/BOARD12.md) and revise a shared source. | The wrist follows the revised strap throughout the 48-frame shot within reach. Only affected cuts need review again. The contact PDF includes decisions and revision notes. |
 | 1.2 · Interchange | [Package a mixed-rate edit](docs/BOARD12.md), [revise a painted layer and restart a paused render](docs/STUDIO13.md). | Five cuts use four proxies and last 144 frames at 24 fps. An updated background keeps its vector edits. Of 120 requested PNGs, the first 96 survive a restart and only 24 need rendering. |
 | 1.3 · Drawing and effects | [Open Petal](docs/ART13.md). Adjust a seam, curl the ribbon, revise a seeded particle pass and match corners on two drawings. [Light the fox and build a street in perspective](docs/STUDIO13.md). | The root remains pinned, hand edits survive on the original take and particles repeat from the same seed. The preview matches exported PNGs at 11, 23 and 36. Guides stay out of the picture. |
-
-## Proposed milestones
-
-Each entry below is a proposal. Timing depends on artist feedback and the platform checks. The [feature experiments](docs/RESEARCH.md) describe the references, measurements and risks.
-
-| Target | Priorities | Exit exercise |
-| --- | --- | --- |
-| 1.4 · Timing and retakes | Pose labels, cycle and ping-pong paste, time stretch, multi-frame edits and printable exposure sheets. | Retime one 24-frame walk to 32 frames. Test the return step, planted contacts, pinned mouth and timing sheet against the edited scene. |
-| 1.5 · Character acting | Pose slider, head-turn grid, moving handoff, gaze target, and offline dialogue timing study. | Move a look from a bird to a handle, take hold and deliver a line. Match the baked and live poses and record manual mouth corrections. |
-| 1.6 · Ink and color | More art planes, fill boundaries, textured lines, palette overrides and scanned cleanup. | Scan a short pencil pass, clean and color it, then make a night version without changing the daylight palette. |
-| 1.7 · Editorial and delivery | Revision comparison, sound and transition exchange, proxy refresh, animated opacity and preview caching. | Replace one of four shared sources, deliver updated proxies and a dissolve with audio, compare an external editor's cut and review only changes. |
 
 ## Delivered from 0.6 to 1.0
 
@@ -33,7 +43,7 @@ Each entry below is a proposal. Timing depends on artist feedback and the platfo
 
 ## Checks remaining before a stable release
 
-- [x] Preserve v1, v2 and v3 projects and compare representative pictures before and after migration to v4.
+- [x] Migrate v1–v4 projects to v5. Compare representative earlier pictures and check a v4 project without a card stage.
 - [x] Verify two-track WebM, sequence relinking, layered frame structure, abort after 132 MiB of real archive writes and multi-shot recovery.
 - [x] Exercise a Windows portable build, keyboard navigation, synthetic pressure and high-DPI Chrome. Record timing and heap observations.
 - [x] Build a Windows installer and portable ZIPs for Windows x64, Apple silicon and Intel Mac. Provide build scripts, checksums and test instructions.

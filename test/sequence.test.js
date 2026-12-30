@@ -26,7 +26,7 @@ for (const [version, name] of [
     const original = JSON.parse(text)
     assert.equal(original.version, version)
     const p = parseProject(text)
-    assert.equal(p.version, 4)
+    assert.equal(p.version, 5)
     assert.deepEqual(parseProject(serialize(p)), p)
     assert.deepEqual(
       p.layers.map(r => Object.keys(r.cels)),

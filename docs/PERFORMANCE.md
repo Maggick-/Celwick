@@ -1,6 +1,6 @@
 # Retiming dialogue and action
 
-Use drawing substitutions, timing ranges and up to two embedded WAV tracks together. The workflow runs offline. Celwick accepts timed cues and leaves speech recognition to a separate tool.
+Use drawing substitutions, timing ranges and up to two embedded WAV tracks together. The workflow runs offline. Celwick can [estimate mouth opening from the level of a WAV](ACTING.md#generate-mouth-cues) or import timed cues. Speech recognition remains external.
 
 ## Try a retake
 

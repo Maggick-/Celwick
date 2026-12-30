@@ -4,7 +4,11 @@ import { celBounds, displayMatrix } from './drawing.js'
 import { drawPart } from './scene.js'
 import { renderGroups } from './effects.js'
 import { groupOpacity } from './rig.js'
+import { opacityAt } from './opacity.js'
 import { closeGaps } from './finish.js'
+import { cameraMatrix } from './drawing.js'
+import { renderStage, clearStageTextures } from './card-render.js'
+import { localPalette, texturedStroke } from './ink.js'
 
 const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
 const images = new Map()
@@ -14,6 +18,7 @@ export function resetCache() {
   cache.clear()
   pixels = 0
   images.clear()
+  clearStageTextures()
 }
 
 async function decode(url) {
@@ -37,6 +42,7 @@ export async function loadImages(p) {
   const sources = new Set(
     p.layers.flatMap(r => [...Object.values(r.cels), ...r.library].map(c => c.image).filter(Boolean))
   )
+  for (const url of p.stage?.images || []) sources.add(url)
   let area = 0
   for (const url of sources) {
     await decode(url)
@@ -120,7 +126,9 @@ function stroke(g, s, palette, outline, offset) {
   g.globalAlpha = opacity / 100
   g.fillStyle = g.strokeStyle = color
   if (tool === 'eraser') g.globalCompositeOperation = 'destination-out'
-  if (tool === 'polygon') {
+  if (s.grain && ['line', 'brush'].includes(tool)) {
+    texturedStroke(g, s, color)
+  } else if (tool === 'polygon') {
     g.moveTo(x, y)
     for (const [px, py] of points.slice(1)) g.lineTo(px, py)
     g.closePath()
@@ -164,9 +172,10 @@ function stroke(g, s, palette, outline, offset) {
   g.restore()
 }
 
-// Two independent drawing planes. Legacy strokes remain on the ink plane.
+// Each plane has its own eraser. Explicit boundaries are evaluated before
+// paint so that editing the hidden contour also updates earlier fills.
 // A cel's palette identity is part of its cache key, including across Undo.
-function drawCel(cel, p) {
+function drawCel(cel, p, row, showBoundary = false) {
   const bounds = celBounds(cel, p)
   const { width: w, height: h } = bounds
   const c = makeCanvas(w, h),
@@ -178,39 +187,58 @@ function drawCel(cel, p) {
     g.restore()
   }
   if (cel.image) g.drawImage(images.get(cel.image), 0, 0, w, h)
-  let back
+  const palette = localPalette(p, row)
+  let back, front, base, fence
+  const plane = () => makeCanvas(w, h).getContext('2d')
+  for (const s of cel.strokes)
+    if (s.plane === 'boundary' && s.tool !== 'fill') {
+      fence ??= plane()
+      stroke(
+        fence,
+        { ...s, color: '#00bdd2', swatch: undefined, grain: undefined, opacity: 100 },
+        palette,
+        null,
+        bounds
+      )
+    }
   for (const s of cel.strokes) {
     if (s.plane === 'paint') {
-      back ??= makeCanvas(w, h).getContext('2d')
-      stroke(back, s, p.palette, g, bounds)
-    } else stroke(g, s, p.palette, null, bounds)
+      back ??= plane()
+      stroke(back, s, palette, fence || g, bounds)
+    } else if (s.plane === 'underlay') stroke((base ??= plane()), s, palette, null, bounds)
+    else if (s.plane === 'overlay') stroke((front ??= plane()), s, palette, null, bounds)
+    else if (s.plane !== 'boundary') stroke(g, s, palette, null, bounds)
   }
-  if (back) {
+  if (row?.hideInk) g.clearRect(0, 0, w, h)
+  if (back || base) {
     g.globalCompositeOperation = 'destination-over'
-    g.drawImage(back.canvas, 0, 0)
-    back.canvas.width = 0
+    if (back) g.drawImage(back.canvas, 0, 0)
+    if (base) g.drawImage(base.canvas, 0, 0)
     g.globalCompositeOperation = 'source-over'
   }
+  if (front) g.drawImage(front.canvas, 0, 0)
+  if (fence && showBoundary) g.drawImage(fence.canvas, 0, 0)
+  for (const group of [front, base, fence, back]) if (group) group.canvas.width = 0
   return c
 }
-export function raster(cel, p) {
+export function raster(cel, p, row) {
   if (!cel) return
   if (cache.has(cel)) {
     const hit = cache.get(cel)
     cache.delete(cel)
-    if (hit.palette === p.palette) {
+    if (hit.palette === p.palette && hit.colors === row?.overrides && hit.hidden === row?.hideInk) {
       cache.set(cel, hit)
       return hit.canvas
     }
     pixels -= hit.canvas.width * hit.canvas.height
   }
-  const c = drawCel(cel, p)
+  const c = drawCel(cel, p, row)
   while (cache.size && pixels + c.width * c.height > 24e6) {
     const [old, entry] = cache.entries().next().value
     pixels -= entry.canvas.width * entry.canvas.height
     cache.delete(old)
   }
-  cache.set(cel, { canvas: c, palette: p.palette })
+  cache.set(cel, { canvas: c, palette: p.palette, colors: row?.overrides, hidden: row?.hideInk })
   pixels += c.width * c.height
   return c
 }
@@ -228,7 +256,7 @@ function buffer(name, w, h) {
 
 function composite(g, p, i, f, options, tint = null, asMask = false) {
   const layer = p.layers[i]
-  const inherited = asMask ? 1 : groupOpacity(p, i)
+  const inherited = asMask ? 1 : groupOpacity(p, i, f)
   if (!inherited) return
   const { index, ink, pose, camera, edit } = options
   const active = i === index && !tint && !asMask
@@ -236,10 +264,23 @@ function composite(g, p, i, f, options, tint = null, asMask = false) {
   if (!cel && !(active && ink)) return
   const bounds = celBounds(cel, p)
   let image
-  if (active && ink && (ink.plane === 'paint' || ink.tool === 'eraser')) {
-    image = drawCel({ ...cel, strokes: [...(cel?.strokes || []), ink] }, p)
+  if (
+    active &&
+    (options.boundaries ||
+      (ink &&
+        (ink.plane !== 'ink' ||
+          ink.tool === 'eraser' ||
+          layer.hideInk ||
+          cel?.strokes.some(s => s.plane === 'overlay'))))
+  ) {
+    image = drawCel(
+      ink ? { ...cel, strokes: [...(cel?.strokes || []), ink] } : cel,
+      p,
+      layer,
+      options.boundaries
+    )
   } else {
-    image = active && edit ? drawCel(edit, p) : raster(cel, p)
+    image = active && edit ? drawCel(edit, p, layer) : raster(cel, p, layer)
     if (tint || (active && ink)) {
       const temp = buffer('overlay', bounds.width, bounds.height)
       if (image) temp.drawImage(image, 0, 0)
@@ -248,7 +289,7 @@ function composite(g, p, i, f, options, tint = null, asMask = false) {
         temp.globalCompositeOperation = 'source-in'
         temp.fillStyle = tint
         temp.fillRect(0, 0, bounds.width, bounds.height)
-      } else stroke(temp, ink, p.palette, null, bounds)
+      } else stroke(temp, ink, localPalette(p, layer), null, bounds)
       temp.restore()
       image = temp.canvas
     }
@@ -257,7 +298,8 @@ function composite(g, p, i, f, options, tint = null, asMask = false) {
   const dest = maskIndex === -1 ? g : buffer('clipped', p.width, p.height)
   g.save()
   if (!asMask) g.globalCompositeOperation = layer.blend
-  g.globalAlpha = inherited * clamp(layer.opacity / 100, 0, 1) * (tint ? (options.ghostOpacity ?? 0.3) : 1)
+  g.globalAlpha =
+    inherited * clamp(opacityAt(layer, f) / 100, 0, 1) * (tint ? (options.ghostOpacity ?? 0.3) : 1)
   dest.save()
   dest.transform(...displayMatrix(p, i, f, pose ? { index, pose } : null, camera))
   dest.drawImage(image, bounds.left, bounds.top)
@@ -274,12 +316,17 @@ function composite(g, p, i, f, options, tint = null, asMask = false) {
   }
   g.restore()
 }
+export function cardPass(g, p, f, front, camera) {
+  if (p.stage?.enabled)
+    renderStage(g, p, f, front, images, cameraMatrix({ ...p, stage: null }, f, 100, camera))
+}
 export function paint(g, p, f, options = {}) {
   g.clearRect(0, 0, p.width, p.height)
   if (p.background) {
     g.fillStyle = p.background
     g.fillRect(0, 0, p.width, p.height)
   }
+  if (!options.include) cardPass(g, p, f, false, options.camera)
   renderGroups(
     g,
     p,
@@ -300,4 +347,5 @@ export function paint(g, p, f, options = {}) {
     (g, i) => composite(g, p, i, f, options, null, true),
     options.include
   )
+  if (!options.include) cardPass(g, p, f, true, options.camera)
 }

@@ -1,5 +1,6 @@
 import { parseProject, serialize } from './model.js'
-import { frameSample, mixWindow, hasSound } from './audio.js'
+import { frameSample, mixWindow, hasSound, validateAudio } from './audio.js'
+import { validateFades, stemFrames } from './cuts.js'
 import { readReview, revise } from './review.js'
 
 export const boardLimit = 96 * 1024 * 1024
@@ -29,7 +30,14 @@ export function relink(board, id, project, label = project.name) {
     sources: board.sources.map(s =>
       s.id === id ? { id, label, project, versionId: crypto.randomUUID() } : s
     ),
-    cuts: board.cuts.map(c => (c.id === id ? revise(c, 'Source replaced') : c))
+    cuts: board.cuts.map((c, i) => {
+      if (c.id === id) return revise(c, 'Source replaced')
+      const prev = board.cuts[i - 1],
+        next = board.cuts[i + 1]
+      if ((prev?.dissolve && prev.id === id) || (c.dissolve && next?.id === id))
+        return revise(c, 'Dissolve changed')
+      return c
+    })
   }
 }
 // Each cut keeps its own inclusive source range. Quantize cumulative time,
@@ -85,6 +93,22 @@ export function compile(board) {
       'Check the in and out frames for ' + source.label + '.'
     )
     guard(typeof c.note === 'string' && c.note.length <= 500)
+    if (c.approval !== undefined) {
+      const a = c.approval
+      // Require the signature and IHDR dimensions of a 384 × 216 canvas
+      // before an imported review can be displayed.
+      guard(
+        Number.isInteger(a?.number) &&
+          a.number > 0 &&
+          Number.isInteger(a.frame) &&
+          a.frame > 0 &&
+          a.frame <= 480 &&
+          typeof a.image === 'string' &&
+          a.image.length <= 465000 &&
+          /^data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYAAAADY[A-Za-z0-9+/]+=*$/.test(a.image),
+        'Invalid approved thumbnail.'
+      )
+    }
     guard(
       c.poster === undefined || (Number.isInteger(c.poster) && c.poster >= c.first && c.poster <= c.last),
       'Thumbnail falls outside the cut.'
@@ -95,7 +119,31 @@ export function compile(board) {
     return { ...c, ...source, review: readReview(c.review), start, end: length }
   })
   guard(length <= 12000 && length / fps <= 600, 'Keep the sequence within 12,000 frames and ten minutes.')
-  return { name: board.name, width, height, fps, length, spans }
+  validateFades(spans, fps)
+  const stem = board.stem
+  if (stem !== undefined) {
+    guard(
+      stem &&
+        stem.track &&
+        Number.isSafeInteger(stem.in) &&
+        stem.in >= 0 &&
+        Number.isSafeInteger(stem.count) &&
+        stem.count > 0 &&
+        Number.isSafeInteger(stem.start) &&
+        stem.start >= 0 &&
+        stem.start <= 28800000,
+      'Invalid audio stem.'
+    )
+    validateAudio({ audio: stem.track, length: 0 })
+    guard(
+      stem.track.offset === 0 &&
+        !stem.track.muted &&
+        stem.track.gain === undefined &&
+        stem.in + stem.count <= stemFrames(stem.track),
+      'Stem exceeds available sound.'
+    )
+  }
+  return { name: board.name, width, height, fps, length, spans, ...(stem && { stem }) }
 }
 export function position(sequence, n) {
   const span = sequence.spans.find(s => s.end >= n)
@@ -135,6 +183,7 @@ export function parseBoard(text) {
     ...(data.outputFps !== undefined && { outputFps: data.outputFps }),
     ...(data.outputStart !== undefined && { outputStart: data.outputStart }),
     cuts: data.cuts,
+    ...(data.stem !== undefined && { stem: data.stem }),
     sources: data.sources.map(({ id, label, project, versionId }) => ({
       id,
       label,
@@ -147,7 +196,7 @@ export function parseBoard(text) {
 }
 
 export function soundtrack(seq) {
-  if (!seq.spans.some(s => hasSound(s.project))) return
+  if (!seq.stem && !seq.spans.some(s => hasSound(s.project))) return
   const size = frameSample(seq.length + 1, seq.fps)
   guard(size <= 48000 * 120, 'For audio review, keep the sequence within two minutes or mute the reel.')
   const pcm = new Int16Array(size * 2)
@@ -158,6 +207,12 @@ export function soundtrack(seq) {
     const from = frameSample(span.first, span.project.fps)
     const take = Math.min(stop - start, frameSample(span.last + 1, span.project.fps) - from)
     pcm.set(mixWindow(span.project, from, take, 2), start * 2)
+  }
+  if (seq.stem && seq.stem.start < size) {
+    const { start, in: from, count, track } = seq.stem
+    const data = mixWindow({ audio: track }, from, Math.min(size - start, count), 2)
+    for (let i = 0; i < data.length; i++)
+      pcm[2 * start + i] = Math.max(-32768, Math.min(32767, pcm[2 * start + i] + data[i]))
   }
   return pcm
 }

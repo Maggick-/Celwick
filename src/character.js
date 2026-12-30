@@ -1,6 +1,20 @@
-import { editRow, keyPose, layer, poseAt, hasArt } from './model.js'
+import {
+  editRow,
+  keyPose,
+  layer,
+  poseAt,
+  hasArt,
+  drawing,
+  frames,
+  parseProject,
+  serialize
+} from './model.js'
+import { blendedParts, validateGaze, validateController } from './acting.js'
 import {
   inBranch,
+  aimPose,
+  validatePass,
+  passPose,
   activeContact,
   canParent,
   inverse,
@@ -182,6 +196,10 @@ export function connectLimb(p, index, f, lower, tip) {
   )
   for (const joint of [root, elbow, hand]) {
     unlocked(joint)
+    check(
+      !joint.gaze && !joint.pass,
+      'Bake or remove gaze and prop constraints before connecting an IK chain.'
+    )
     check(!joint.chain && !isPart(p, joint.id), 'These layers already belong to an IK chain.')
   }
   return pinHere(
@@ -297,7 +315,8 @@ export function savePose(p, index, f, name) {
       [pose.x, pose.y, pose.ik?.x ?? 0, pose.ik?.y ?? 0].every(n => Math.abs(n) <= 20000),
       'A position exceeds the scene limits.'
     )
-    parts.push({ id: row.id, pose })
+    const name = drawing(row, f)?.name
+    parts.push({ id: row.id, pose, ...(name ? { drawing: name } : {}) })
   })
   return editRow(p, index, r => {
     const book = r.poseBook ?? []
@@ -310,8 +329,12 @@ export function savePose(p, index, f, name) {
 export function recallPose(p, index, f, name) {
   const item = p.layers[index].poseBook?.find(x => x.name === name)
   check(item, 'Choose a saved pose.')
+  return applyParts(p, index, f, item.parts, false)
+}
+
+function applyParts(p, index, f, parts, drawings) {
   let next = p
-  for (const { id, pose } of item.parts) {
+  for (const { id, pose, drawing } of parts) {
     const i = byId(p, id)
     check(i >= 0 && inBranch(p, i, index), 'A joint has moved to another branch. Reconnect it first.')
     unlocked(p.layers[i])
@@ -321,6 +344,23 @@ export function recallPose(p, index, f, name) {
       else releaseAt(r, f)
       keyPose(r, f, copy)
       r.keys[f] = copy
+      if (drawings && drawing) {
+        const link = r.library.find(c => c.name === drawing)
+        check(
+          link,
+          'The saved drawing “' +
+            drawing +
+            '” is missing on ' +
+            r.name +
+            '. Turn off drawing switches or restore it.'
+        )
+        const until = frames(r.cels).find(n => n > f) ?? p.length + 1
+        check(
+          !r.cuePins?.some(n => n >= f && n < until),
+          'This would replace a pinned hold on ' + r.name + '. Turn off drawing switches.'
+        )
+        r.cels[f] = link
+      }
     })
   }
   return next
@@ -330,5 +370,108 @@ export function forgetPose(p, index, name) {
   unlocked(p.layers[index])
   return editRow(p, index, r => {
     r.poseBook = (r.poseBook ?? []).filter(x => x.name !== name)
+    if (r.controller?.poses.includes(name)) delete r.controller
+  })
+}
+
+export function mixPose(p, index, f, c, apply = true) {
+  unlocked(p.layers[index])
+  validateController(p.layers[index], c)
+  const next = editRow(p, index, r => {
+    r.controller = { ...c, poses: [...c.poses] }
+  })
+  if (!apply) return next
+  return applyParts(next, index, f, blendedParts(next.layers[index], c), c.drawings)
+}
+
+export function setGaze(p, index, gaze) {
+  const row = p.layers[index]
+  unlocked(row)
+  if (gaze === null) return editRow(p, index, r => delete r.gaze)
+  validateGaze(gaze)
+  check(!row.pass, 'Bake the prop pass before adding a gaze.')
+  const target = byId(p, gaze.target)
+  check(
+    target >= 0 && canParent(p, index, target),
+    'Choose a target outside this layer’s dependency chain.'
+  )
+  check(!row.chain && !isPart(p, row.id), 'Bake the IK chain before adding a gaze to a joint.')
+  return editRow(p, index, r => {
+    r.gaze = { ...gaze }
+  })
+}
+
+export function setPass(p, index, data) {
+  const row = p.layers[index]
+  unlocked(row)
+  if (data === null) return editRow(p, index, r => delete r.pass)
+  validatePass(p, row, data)
+  check(data.last <= p.length, 'End the pass inside the shot.')
+  check(
+    [data.from, data.to].every(a => canParent(p, index, byId(p, a.id))),
+    'This hand depends on the prop. Choose another layer.'
+  )
+  return editRow(p, index, r => {
+    r.pass = structuredClone(data)
+  })
+}
+export const bakeGaze = (p, index) => bakeDriver(p, index, 'gaze', aimPose)
+export const bakePass = (p, index) => bakeDriver(p, index, 'pass', passPose)
+function bakeDriver(p, index, prop, solve) {
+  const row = p.layers[index]
+  unlocked(row)
+  check(row[prop], 'Choose a target first.')
+  const keys = {}
+  for (let f = 1; f <= p.length; f++) keys[f] = limitAngle(solve(p, index, f))
+  const out = editRow(p, index, r => {
+    delete r[prop]
+    r.keys = keys
+  })
+  parseProject(serialize(out))
+  return out
+}
+
+// The old driver continues moving throughout the handoff. Its first sample
+// and the new driver's last sample remain exact, even after trimming the shot.
+export function continuedGrip(row, c) {
+  const h = c?.handoff
+  if (!h) return
+  const next = activeContact(row, c.last + 1)
+  if (next && !next.handoff && next.prop === h.prop && next.x === h.x && next.y === h.y) return next
+}
+
+export function handoff(p, index, { first, last, target, dx = 0, dy = 0, curve = 'smooth', hold = true }) {
+  checkedChain(p, index)
+  const row = p.layers[index],
+    other = byId(p, target)
+  unlocked(p.layers[byId(p, row.chain.tip)])
+  check(
+    Number.isInteger(first) && Number.isInteger(last) && first >= 1 && last > first && last <= p.length,
+    'Choose at least two frames within the shot.'
+  )
+  check(other >= 0 && canParent(p, index, other), 'The new grip target depends on this joint.')
+  const c = activeContact(row, first)
+  check(
+    c && (!c.handoff || (c.first === first && c.first === c.handoff.first && c.last === c.handoff.last)),
+    'Start on an existing contact or on the first frame of an untrimmed transfer.'
+  )
+  const pivot = pivotOf(p, p.layers[other])
+  const x = pivot.x + dx,
+    y = pivot.y + dy
+  check(
+    [x, y].every(n => Number.isFinite(n) && Math.abs(n) <= 20000) && ['smooth', 'linear'].includes(curve),
+    'Check the target offset and timing.'
+  )
+  const blend = { prop: target, x, y, first, last, curve }
+  const oldEnd = continuedGrip(row, c)?.last ?? c.last
+  const ext = hold ? Math.max(last, oldEnd) : last
+  return editRow(p, index, r => {
+    if (c.handoff) {
+      const { handoff, ...rest } = c
+      replaceContact(r, first, oldEnd, { ...rest, last: oldEnd })
+    }
+    replaceContact(r, first, ext, { ...c, first, last, handoff: blend })
+    if (ext > last)
+      replaceContact(r, last + 1, ext, { prop: target, x, y, first: last + 1, last: ext, pole: c.pole })
   })
 }

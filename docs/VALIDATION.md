@@ -1,4 +1,23 @@
-# Celwick 1.3.0-rc.1 validation report
+# Celwick 1.7.0-rc.1 validation report
+
+Windows local run, 30 December 2026. The [release checklist](../ROADMAP.md) tracks platform work separately from editor features.
+
+| Scope | Evidence |
+| --- | --- |
+| Node | All 145 tests passed. Run `npm test`. Coverage includes migration through version 5, perspective math, clipping, keyframes, manifests, timing collisions, acting, input validation, scan transforms, editorial media and export cancellation. |
+| Google Chrome | All 23 workflows passed with `npm run test:studio`. Playwright runs two at a time against temporary loopback servers. |
+| Card stage | Reopened a set and a project, dragged and keyed the crate, checked angles, compared frames 1, 36 and 72 and exported the movie. FFprobe decoded 72 VP9 frames at 1152 × 648 and 24 fps for 3.000 seconds. A separate Chrome run with WebGL disabled rendered all three sample frames through the software path. |
+| Pixel comparison | An early byte comparison exposed a difference at frame 36. Decoded values differed in one pixel's blue channel by one step, 112 versus 111. The [card test](../e2e/cards.js) allows at most eight single-step channel differences among 2,985,984 channel values. It reports the count, maximum and first offset if the encoded PNG bytes differ. The final run reported one differing channel. |
+| Private location trial | Imported a 27-entry measured layout, 17 pieces in a clearing, a seven-piece room and 102 objects plus a clean shelf wall. Reopened all four projects. A separate assembly, including a revised seated group, produced four 60-frame shots and a 240-frame 1280 × 720 review at 24 fps. The artwork and outputs stay local. The public tests use synthetic data and original examples. |
+| Timing and cleanup | A 96-frame, 24 fps timing sheet for one layer produced four A4 pages. The synthetic registration trial corrected a 15-pixel shift to within two pixels. Multi-frame edits use stroke order. Real scans and registration marks need a larger trial. |
+| Acting | Nine grid poses, two handoff directions, gaze, protected cue placement, card tracking and helper refresh were exercised. The local analyzer uses synthetic audio levels for its tests. A speech accuracy or correction-time study has yet to be conducted. |
+| Editorial | OpenTimelineIO 0.18.1 opened an OTIOZ, retained a 12-frame SMPTE dissolve, a two-second timeline and a WAV start at sample 24,037 through serialization. Chrome reopened the result. Updating a proxy folder preserved unchanged files and regenerated a corrupt one. A quarter-resolution five-cut sweep used 10.3 MiB. A second sweep added 132 hits with zero extra misses. These are measurements of a short example. |
+| Packaged Windows x64 | The [native test](../e2e/desktop.js) passed with an isolated profile. It exercised project I/O, card animation, WebM with Opus, PDF, PNG archive writing, incremental folder delivery, cancellation, unsaved close and renderer recovery. Picker responses were controlled. |
+| Build artifacts | Inno Setup produced a Windows installer. The Windows portable archive and both Mac archives passed the packaging scripts' structural checks. Mac builds were assembled on Windows. |
+
+**Open qualification work** includes native testing on Intel and Apple silicon Macs, signing, notarization, clean installation and removal, physical tablets and third-party production editor exchange. The new perspective tool reads image assets and placement files. It does not import Blender project files. Save a copy of old scenes before migrating them to version 5.
+
+## Earlier 1.3.0-rc.1 results
 
 Local testing on Windows, 30 December 2026. The [roadmap](../ROADMAP.md) identifies the checks still needed before a stable release.
 

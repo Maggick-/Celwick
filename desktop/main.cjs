@@ -12,6 +12,7 @@ const mac = process.platform === 'darwin'
 const projects = ['celwick', 'json']
 const formats = new Map([
   ['otio', 'OpenTimelineIO timeline'],
+  ['wav', 'WAV audio stem'],
   ['otioz', 'OpenTimelineIO archive'],
   ['pdf', 'PDF contact sheet'],
   ['celboard', 'Celwick sequence'],
@@ -96,7 +97,32 @@ ipcMain.handle('file:save', async (event, { name, data }) => {
 // The renderer only receives a session token. An OS file picker is required
 // for every new destination and only the owning editor can write to it.
 const writers = new Map()
+const deliveries = new Map()
+const folders = require('./delivery.cjs')
+ipcMain.handle('folder:delivery', async (event, message) => {
+  const win = caller(event),
+    id = win.id
+  if (message.op === 'choose') {
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Create or update Celwick.otiod in this folder',
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (result.canceled) return null
+    const folder = await folders.begin(result.filePaths[0])
+    if (win.isDestroyed()) return null
+    deliveries.set(id, folder)
+    return { token: folder.token, entries: folder.entries }
+  }
+  const folder = deliveries.get(id)
+  if (!folder || folder.token !== message.token) throw Error('Unknown delivery session.')
+  if (message.op === 'close') {
+    deliveries.delete(id)
+    return
+  }
+  return folders.deliver(folder, message, replaceFile)
+})
 function discard(id) {
+  deliveries.delete(id)
   const writer = writers.get(id)
   writers.delete(id)
   return writer?.output?.cancel().catch(err => console.error('Export cleanup failed', err.message))

@@ -2,6 +2,71 @@
 
 Updated 30 December 2026. The current [feature inventory](FEATURES.md) describes the release candidate. The estimates below are relative engineering sizes. Priorities reflect what we could reproduce in short projects. Artist interviews and long production trials are still needed.
 
+## Image cards and camera staging in 1.7
+
+Two local production exercises motivated the [card stage](CARDS.md). A campfire used a screen-space layout of transparent cutouts, depth values, a clean sky, a ground texture and an animated fire sheet. A woodland set instead used a horizontal floor, six surrounding panels and props with separate front, side and top pictures. A related shelf test placed 102 objects over an empty wall. Each needs a different import strategy. None of the source projects or their pictures are distributed with Celwick.
+
+| Production question | Implementation and evidence |
+| --- | --- |
+| Can an artist separate depth without losing the drawing's composition? | We project the bottom center and size along the same view ray. At the reference pose a card looks unchanged. In a sideways move, a card at 4 m travels three times as far across the picture as a card at 12 m. See [Harmony multiplanes](https://docs.toonboom.com/help/harmony-25/premium/getting-started/multiplane.html), [top and side staging](https://docs.toonboom.com/help/harmony-25/premium/staging/set-up-multiplane.html) and [OpenToonz camera and column movement](https://opentoonz.readthedocs.io/en/latest/creating_movements.html). |
+| How should a flat drawing behave when the camera turns? | Trees can face the lens and walls remain fixed. A three-view prop uses separate painted surfaces. [Blender mesh planes](https://docs.blender.org/manual/en/latest/modeling/meshes/import_images_as_planes.html) informed the image aspect and alpha controls. [Godot billboards](https://docs.godotengine.org/en/stable/classes/class_spritebase3d.html) informed the upright facing mode. |
+| How can we avoid seeing beyond the background? | Fit a static wall to the union of camera-frustum corner intersections over the whole move. Use additional panels when the view turns past the wall. [Blender camera optics](https://docs.blender.org/manual/en/latest/render/cameras.html) give a reference for field of view and framing. |
+| Can a character interact with a moving card? | The [surface tracker](ACTING.md#track-a-point-on-a-card) projects the point in physical coordinates before solving for the 2D target. The test samples an angled wall over 48 frames. The next step is a live dependency with explicit warnings when a referenced face disappears. |
+| How do we revise a card without exposing a second copy? | Keep an empty wall or clean plate, register each replacement using its original bounds, and test with a sideways shift. A seated character and chair sometimes work best as a single drawing. For independent acting, restore clean occlusion layers at the seat, arms and table edge. |
+| Why split front cards from the set? | Partly transparent surfaces and intersecting geometry complicate ordering. Celwick uses separate passes around the animation stack. The floor draws first, with contact shadows above it. [Unreal's translucency priority](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Landscape/ULandscapeSplineControlPoint/TranslucencySortPriority) and [Godot material transparency](https://docs.godotengine.org/en/latest/tutorials/3d/standard_material_3d.html) are starting points for studying more precise occlusion. |
+
+## Twenty-four new experiments
+
+The priorities below are design proposals for artist testing. They reflect the workflows above and the linked technical references. They have no release dates. Validate each on original artwork. Track setup time, frames that need hand repair and changes after saving and reopening.
+
+### 1.8 · Revise sets without breaking shots
+
+| Proposed control | Acceptance exercise | Reference |
+| --- | --- | --- |
+| Named card groups with local pivots | Move a table with seven place settings as a unit. Animate one cup and preserve its local keys when the table rotates. | [OpenToonz pegbars](https://opentoonz.readthedocs.io/en/latest/creating_movements.html) |
+| Library instances and per-shot overrides | Change a recurring interior across six shots, keeping only a broken window different. Preview the update and undo it. | [Blender library overrides](https://docs.blender.org/manual/en/latest/files/linked_libraries/library_overrides.html) |
+| Automatic surface attachments | Move the camera and reorder 102 cards. Keep a hand on the correct bottle. Report an unresolved reference if it disappears. | [Projection workflow](https://docs.blender.org/manual/en/latest/modeling/modifiers/modify/uv_project.html) |
+| Foot and shelf snaps | Mark two shelves and a sloped floor. Drop ten items on contact lines and measure gaps after a height change. | [Blender floor constraint](https://docs.blender.org/manual/en/latest/animation/constraints/relationship/floor.html) |
+| Coverage and seam report | Scan for uncovered pixels at the edges and through holes in the painting. Return first affected frame and the smallest corrective margin. Test foreground alpha separately. | [Camera background fitting](https://docs.blender.org/manual/en/latest/render/cameras.html) |
+| Numbered image sequences as cards | Import 48 RGBA frames on twos. Detect a missing number, offer hold or blank, and compare the first loop seam at two frame rates. | [Krita frame import](https://docs.krita.org/en/reference_manual/import_animation.html) |
+
+### 1.9 · Build more convincing spaces
+
+| Proposed control | Acceptance exercise | Reference |
+| --- | --- | --- |
+| Per-branch character depth | Walk one character behind a pole and another in front. Keep each limb on the correct plane through a dolly. | [Harmony staging](https://docs.toonboom.com/help/harmony-25/premium/staging/set-up-multiplane.html) |
+| Dedicated holdout mattes | Let a hand cross the table edge without hiding the entire character. Inspect curled fingers, silhouette and alpha in PNGs. | [Blender render passes](https://docs.blender.org/manual/en/latest/render/layers/passes.html) |
+| Shallow depth-map relief | Import an empty shelf with a grayscale depth map. Compare a flat wall with a shallow mesh and separate objects at a grazing angle. Keep necks and labels straight. | [Blender displacement](https://docs.blender.org/manual/en/5.0/modeling/modifiers/deform/displace.html) |
+| Camera-projected paintings | Project a painted façade onto a few corner planes. Reproduce the design at the reference angle and mark newly revealed areas after a move. | [Blender UV projection](https://docs.blender.org/manual/en/latest/modeling/modifiers/modify/uv_project.html) |
+| Foldable silhouettes | Separate the lid from a three-view trunk, add overhang and a hinge, and open it without stretching the painted front. | [Mesh planes](https://docs.blender.org/manual/en/latest/modeling/meshes/import_images_as_planes.html) |
+| Art-directed light spill | Attach a warm pool to an animated flame. Keep it on the floor, attenuate by distance and mask it behind a prop. | [OpenToonz effects](https://opentoonz.readthedocs.io/en/latest/applying_special_fx.html) |
+
+### 2.0 · Camera and compositing
+
+| Proposed control | Acceptance exercise | Reference |
+| --- | --- | --- |
+| Multiple camera takes | Save an establishing move, close-up and reverse shot in one location. Cut between them without repeating the image library. | [Blender multicam](https://docs.blender.org/manual/en/latest/video_editing/edit/montage/strips/effects/multicam.html) |
+| Camera aim and framing locks | Follow a moving target at the upper-right third while zooming and check for a jump as it crosses the lens axis. | [Camera shift and lens](https://docs.blender.org/manual/en/latest/render/cameras.html) |
+| Focus pulls | Rack focus from a sign to the actor. Preserve a crisp outline on the in-focus pose and inspect transparent edge halos. | [Depth of field](https://docs.blender.org/manual/en/latest/render/cameras.html) |
+| Depth haze and palette grading | Increase fog with distance while keeping objects at the same depth consistent. Compare a warm sunset with a night palette. | [Mist pass](https://docs.blender.org/manual/en/latest/render/layers/passes.html) |
+| Impact shake | Create a repeatable six-frame camera impulse with falloff. Preserve clean lead-in and landing frames and check coverage. | [Harmony camera shake](https://docs.toonboom.com/help/harmony-25/premium/camera/animate-camera-shake-quake-node.html) |
+| Selective motion blur | Blur a moving wheel and a fast background pan without blurring held faces or doubling animation drawings on twos. | [Blender shutter controls](https://docs.blender.org/manual/en/latest/render/cycles/render_settings/motion_blur.html) |
+
+### 2.1 · Interchange and production checks
+
+| Proposed control | Acceptance exercise | Reference |
+| --- | --- | --- |
+| Editable Blender handoff | Export footprint, cards, texture files and camera keys. Compare projected corners in three reference frames to within one pixel. | [Blender image planes](https://docs.blender.org/manual/en/latest/modeling/meshes/import_images_as_planes.html) |
+| Object-ID and depth passes | Deliver a frame with individual object selections and a linear depth image. Grade just one bottle, preserving antialiasing. | [Render passes](https://docs.blender.org/manual/en/latest/render/layers/passes.html) |
+| Transparent sequences for editorial | Deliver RGBA frames with handles and padding. Check source frame 1001, missing media and trim behavior on a return edit. | [OTIO image sequences](https://opentimelineio.readthedocs.io/en/v0.16.0/api/python/opentimelineio.schema.html) |
+| Moving revision wipe | Compare two synchronized moves, mark a one-frame pop and jump to the same camera position after a re-trim. | [Blender frame overlay](https://docs.blender.org/manual/en/latest/editors/video_sequencer/preview/sidebar.html) |
+| Proxy textures for large sets | Compare reduced resolution and original textures on a large set. Report memory, startup time and missed frames. Force full size for export. | [Krita performance settings](https://docs.krita.org/en/reference_manual/preferences/performance_settings.html) |
+| Shared effect templates | Save a lantern treatment with named inputs. Update all instances, detach one and catch any missing mattes before output. | [OpenToonz effects schematic](https://opentoonz.readthedocs.io/en/latest/applying_special_fx.html) |
+
+### More artist requests to test
+
+The individual guides add experiments on [retake timing](RETAKES.md#checks-and-future-experiments), [acting and speech](ACTING.md#checks-and-follow-up-experiments), [cleanup](INK.md#checks-and-future-experiments) and [delivery](EDITORIAL17.md#research-and-next-experiments). Some overlap the set experiments above. Compare manual versus assisted workflows before committing to larger changes.
+
 ## What the 1.3 experiments established
 
 - **Keep construction lines out of artwork.** [Harmony’s two-point guide](https://docs.toonboom.com/help/harmony-25/premium/drawing/edit-2-points-perspective-guide.html) and [Blender’s camera safe areas](https://docs.blender.org/manual/en/latest/render/cameras.html) informed the camera overlay. Celwick projects a line endpoint in camera space and stores only its drawing coordinates. [Try the street exercise](STUDIO13.md#draw-a-street-in-perspective).
@@ -10,9 +75,9 @@ Updated 30 December 2026. The current [feature inventory](FEATURES.md) describes
 - **Separate rendering from delivery.** [OpenToonz batch rendering](https://opentoonz.readthedocs.io/en/latest/rendering_the_animation.html) informed prioritizing jobs. Celwick caches individual verified pictures, so the artist can interrupt a job without losing all completed work. Archive assembly still starts from the first selected frame. Test disk pressure on a lower-capacity machine before raising limits.
 - **Preserve editing decisions across tools.** The [OpenTimelineIO bundle specification](https://opentimelineio.readthedocs.io/en/latest/tutorials/otio-filebundles.html) informed the exchange format. The [board trial](BOARD12.md#validation) covers the reference library. A real production editor round trip remains an important test of media compatibility, notes and timing.
 
-## Twenty proposed features after 1.3
+## The twenty experiments proposed after 1.3
 
-These are design proposals inferred from the cited workflows. The acceptance checks are Celwick experiments. The order favors revisions to drawings and timing, followed by character controls, painting and exchange. **S**, **M** and **L** indicate relative implementation size. They are independent of the benefit to an artist.
+The following is the original brief. The 1.7 candidate implements the first working version in all twenty areas. The dialogue tool generates level-based mouth opening. Speech recognition, artist accuracy trials and external editing application certification remain open. **S**, **M** and **L** indicate relative implementation size. They are independent of the benefit to an artist.
 
 ### 1.4 · Timing and retakes
 
@@ -54,7 +119,7 @@ These are design proposals inferred from the cited workflows. The acceptance che
 | Animated opacity | Fade in mist under a held character over 17 frames. Check interpolation at the start, midpoint and end in the alpha channel of exported PNGs. | M · [Krita animation curves](https://docs.krita.org/en/reference_manual/dockers/animation_curves.html) |
 | Memory-bounded preview cache | Replay a five-shot board with large backgrounds, then change one drawing. Count missed frames, cache hits and peak memory under a fixed budget. | L · [Blender sequencer cache](https://docs.blender.org/manual/en/5.0/editors/video_sequencer/sequencer/sidebar/cache.html) |
 
-See also [tracing and constraints](POSES11.md#checks-and-further-research), [landmark tracks, gradient weights and particle emission](ART13.md#research-queue) and [print templates and interchange](BOARD12.md#further-features-to-investigate). For artist trials, use the same original shot in both versions, record the number of actions and the time to correct mistakes, and ask which edits felt risky to undo.
+See also [tracing and constraints](POSES11.md#checks-and-further-research), [landmark tracks, gradient weights and particle emission](ART13.md#research-queue) and [print templates and interchange](BOARD12.md#original-research-proposals). For artist trials, use the same original shot in both versions, record the number of actions and the time to correct mistakes, and ask which edits felt risky to undo.
 
 ## Decisions in the 1.0 candidate
 

@@ -293,9 +293,10 @@ export function applyVariant(p, name) {
 
 // v3 templates carry only the swatches used by the exported character. Import
 // into a fresh namespace so a costume change cannot recolor unrelated layers.
-export function templatePalette(p, layers) {
-  if (!p.variants?.length) return
+export function templatePalette(p, layers, keep = false) {
+  if (!keep && !p.keepSwatches && !p.variants?.length && !layers.some(r => r.overrides?.length)) return
   const used = new Set()
+  for (const row of layers) for (const c of row.overrides || []) used.add(c.id)
   for (const row of layers)
     for (const cel of [...Object.values(row.cels), ...row.library]) {
       for (const stroke of cel.strokes) if (stroke.swatch) used.add(stroke.swatch)
@@ -304,7 +305,7 @@ export function templatePalette(p, layers) {
   const selected = c => used.has(c.id)
   return {
     palette: p.palette.filter(selected),
-    variants: p.variants.map(v => ({ ...v, colors: v.colors.filter(selected) }))
+    variants: (p.variants || []).map(v => ({ ...v, colors: v.colors.filter(selected) }))
   }
 }
 export function importPalette(p, tpl) {
@@ -325,6 +326,7 @@ export function importPalette(p, tpl) {
   validateVariants(project)
   return {
     project,
+    remap,
     adapt: cel => ({
       ...cel,
       strokes: cel.strokes.map(s => (s.swatch ? { ...s, swatch: map.get(s.swatch) } : s))

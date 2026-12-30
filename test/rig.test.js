@@ -79,7 +79,7 @@ test('a real v1 project gains stable independent IDs without changing its pictur
   }
   const p = parseProject(JSON.stringify(source)),
     row = p.layers[0]
-  assert.equal(p.version, 4)
+  assert.equal(p.version, 5)
   assert.ok(row.id && row.cels[1].id)
   assert.notEqual(row.cels[1].id, row.cels[2].id)
   assert.equal(row.parent, null)

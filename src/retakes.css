@@ -1,0 +1,207 @@
+.poseFlag {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font: bold 9px/9px system-ui;
+  background: #17191d;
+  color: #ffcf7e;
+  z-index: 2;
+}
+.poseFlag.contact {
+  color: #7ce6c4;
+}
+.poseFlag.extreme {
+  color: #ff9288;
+}
+.poseFlag.breakdown {
+  color: #aaaaff;
+}
+#inkExample {
+  width: 100%;
+  border-radius: 5px;
+}
+.scanPreview {
+  display: grid;
+  place-items: center;
+  background: #191c21;
+}
+.scanPreview canvas {
+  max-width: 100%;
+  max-height: 39vh;
+  cursor: crosshair;
+}
+#scanFiles {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+#scanFiles .active {
+  color: var(--gold);
+  background: #ffca8833;
+}
+#scanSelect {
+  width: 100%;
+  margin-bottom: 10px;
+}
+#inkLoad {
+  width: 100%;
+  margin-bottom: 12px;
+}
+#inkSetup {
+  width: 100%;
+  height: 24px;
+  font-size: 12px;
+  margin: 3px 0 7px;
+}
+#inkColor {
+  padding: 1px 3px !important;
+  display: block;
+}
+#planes button {
+  padding: 0 2px;
+  font-size: 11px;
+}
+#retake,
+#inkPanel,
+#scans {
+  width: min(920px, 96vw);
+  font-size: 13px;
+  color: var(--text);
+}
+#retake .heading span,
+#inkPanel .heading span,
+#scans .heading span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 50%;
+  color: var(--dim);
+}
+.rtTabs {
+  display: flex;
+  gap: 5px;
+  border-bottom: 1px solid #484b55;
+  padding-bottom: 8px;
+}
+.rtTabs button.active {
+  color: var(--gold);
+  background: #ffc06120;
+}
+.rtColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr);
+  gap: 20px;
+  margin-top: 14px;
+}
+.rtColumns label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 11px;
+  color: #c8cbd5;
+  min-width: 0;
+}
+.rtColumns label.rtCheck,
+.rtColumns label.rtScrub {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+}
+.rtColumns .rtCheck input {
+  height: 16px !important;
+  width: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.rtColumns :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+}
+.rtColumns p,
+.rtColumns #rtSummary {
+  color: var(--dim);
+  line-height: 1.5;
+  font-size: 12px;
+}
+.rtColumns input[type='range'] {
+  height: 4px !important;
+  padding: 0 !important;
+}
+.rtColumns section {
+  min-width: 0;
+}
+.rtPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rtPreview {
+  display: grid;
+  place-items: center;
+  background: #191c21;
+  min-height: 120px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.rtPreview canvas {
+  width: 100%;
+  height: auto;
+  max-height: 35vh;
+  object-fit: contain;
+}
+#rtFrames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 86px;
+  overflow: auto;
+  padding-top: 6px;
+}
+#rtFrames button {
+  background: #21232a;
+  font-size: 12px;
+  height: 25px;
+}
+#rtFrames button:hover {
+  color: var(--gold);
+}
+.rtScrub output {
+  min-width: 24px;
+  color: var(--gold);
+}
+#retake [role='status'],
+#inkPanel [role='status'],
+#scans [role='status'] {
+  margin-right: auto;
+  color: #ffca8b;
+  font-size: 12px;
+}
+@media (max-width: 1270px) {
+  #holdInfo {
+    display: none;
+  }
+  #timingBar {
+    gap: 5px;
+  }
+}
+@media (max-width: 1140px) {
+  #timingBar .tGroup {
+    gap: 0;
+  }
+  #timingBar {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  #timingRange:not(.chosen) {
+    display: none;
+  }
+  #stepGroup span {
+    display: none;
+  }
+}

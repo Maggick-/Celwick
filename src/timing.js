@@ -1,5 +1,6 @@
 import { blank, drawing, frames, heldAt } from './model.js'
 import { copyCel } from './rig.js'
+import { relocateMarks } from './retakes.js'
 
 // Track selections use inclusive, one-based frames. Layer -1 is the camera.
 export function selection(layer, track, a, b = a) {
@@ -99,6 +100,14 @@ export function moveRange(project, range, delta) {
     for (const n of starts) delete next[n]
     for (const n of starts) next[n + delta] = previous[n]
     project = replaceTrack(project, layer, track, next)
+    const marks = project.layers[layer]?.marks
+    if (track === 'cels' && marks)
+      project = replaceTrack(
+        project,
+        layer,
+        'marks',
+        relocateMarks(marks, starts, n => n + delta)
+      )
   }
   return { project, destination }
 }

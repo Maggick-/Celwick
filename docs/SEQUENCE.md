@@ -2,6 +2,8 @@
 
 See [Review a board and exchange an edit](BOARD12.md) for shot approvals, revisions, printable contact sheets and OpenTimelineIO exchange.
 
+See [Edit, compare and deliver](EDITORIAL17.md) for thumbnail comparisons, dissolves, a separate dialogue track, adaptive preview resolution and incremental proxy folders.
+
 Press **Q** or choose **Sequence** in the top bar. The first board starts with the current scene. **Try example** replaces the local assembly with three editable shots for five seconds of action. **Undo** brings your board back during this session. **Save as…** first to keep a named copy.
 
 ![A three-cut sequence in the Celwick editor](sequence.png)

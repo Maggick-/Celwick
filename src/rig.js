@@ -10,9 +10,11 @@ import {
   projectLimit
 } from './model.js'
 import { solveLimb, pinAt, wrapAngle } from './limb.js'
+import { validateController, validateGaze, followPose } from './acting.js'
 
 import { templatePalette, importPalette } from './finish.js'
 import { scaleParticles } from './particles.js'
+import { opacityAt } from './opacity.js'
 export const uid = () => crypto.randomUUID()
 const identity = [1, 0, 0, 1, 0, 0]
 const check = (ok, msg = 'Invalid rig data.') => {
@@ -49,12 +51,22 @@ function lineage(p, i) {
 
 // Only accept acyclic dependencies, including prop attachments on frames
 // outside the current play range. Retiming can then never introduce a cycle.
+const drivers = row =>
+  new Set(
+    [
+      row.gaze?.target,
+      row.pass?.from.id,
+      row.pass?.to.id,
+      ...(row.chain?.contacts || []).flatMap(c => [c.prop, c.handoff?.prop])
+    ].filter(Boolean)
+  )
 function dependsOn(p, index, target, visited = new Set()) {
   if (index < 0 || visited.has(index)) return false
   if (index === target) return true
   visited.add(index)
   const r = p.layers[index]
-  const dependencies = new Set([r.parent, ...(r.chain?.contacts || []).map(c => c.prop)])
+  const dependencies = drivers(r)
+  dependencies.add(r.parent)
   for (const id of dependencies) {
     if (
       id &&
@@ -76,25 +88,48 @@ export function targetAt(p, row, frame, active, cache = new Map()) {
   const base = pinAt(row, frame)
   const c = activeContact(row, frame)
   if (!c) return base
-  const target = [c.x, c.y]
-  const [x, y] = c.prop
-    ? transformPoint(
-        matrix(
-          p,
-          p.layers.findIndex(r => r.id === c.prop),
-          frame,
-          active,
-          false,
-          cache
-        ),
-        target
-      )
-    : target
+  const world = grip => {
+    if (!grip.prop) return [grip.x, grip.y]
+    const i = p.layers.findIndex(r => r.id === grip.prop)
+    return transformPoint(matrix(p, i, frame, active, false, cache), [grip.x, grip.y])
+  }
+  let [x, y] = world(c)
+  if (c.handoff) {
+    const h = c.handoff
+    const [dx, dy] = world(h)
+    const t = Math.max(0, Math.min(1, (frame - h.first) / (h.last - h.first)))
+    const influence = h.curve === 'smooth' ? t * t * (3 - 2 * t) : t
+    x += (dx - x) * influence
+    y += (dy - y) * influence
+  }
   return { ...base, pole: base?.pole ?? c.pole, enabled: true, x, y }
 }
 
 function validateContacts(p) {
   p.layers.forEach(row => {
+    if (row.pass !== undefined) validatePass(p, row, row.pass)
+    if (row.cardTrack !== undefined) {
+      const a = row.cardTrack
+      check(
+        typeof a?.name === 'string' &&
+          a.name.length <= 90 &&
+          Number.isInteger(a.slot) &&
+          a.slot >= 0 &&
+          a.slot < 192 &&
+          ['main', 'side', 'top'].includes(a.face) &&
+          [a.u, a.v].every(n => Number.isFinite(n) && n >= 0 && n <= 100),
+        'Invalid card tracking point.'
+      )
+    }
+    if (row.gaze !== undefined) {
+      validateGaze(row.gaze)
+      check(!row.chain && !isPart(p, row.id), 'A gaze cannot drive an IK joint.')
+      check(
+        p.layers.some(r => r.id === row.gaze.target),
+        'Missing gaze target.'
+      )
+    }
+    if (row.controller !== undefined) validateController(row)
     if (!row.chain) return
     const { limits, contacts } = row.chain
     if (limits !== undefined) {
@@ -125,17 +160,33 @@ function validateContacts(p) {
       prev = c.last
       if (c.prop !== undefined)
         check(validId(c.prop) && p.layers.some(r => r.id === c.prop), 'Missing contact prop.')
+      if (c.handoff !== undefined) {
+        const h = c.handoff
+        check(
+          validId(h?.prop) &&
+            p.layers.some(r => r.id === h.prop) &&
+            coordinate(h.x) &&
+            coordinate(h.y) &&
+            Number.isInteger(h.first) &&
+            Number.isInteger(h.last) &&
+            h.first >= -10000 &&
+            h.last <= 10000 &&
+            h.first < h.last &&
+            ['linear', 'smooth'].includes(h.curve),
+          'Invalid grip handoff.'
+        )
+      }
     }
   })
   for (const [i, row] of p.layers.entries()) {
-    for (const id of new Set((row.chain?.contacts || []).map(c => c.prop).filter(Boolean))) {
+    for (const id of drivers(row)) {
       check(
         canParent(
           p,
           i,
           p.layers.findIndex(r => r.id === id)
         ),
-        'A contact cannot depend on its own chain.'
+        'A contact or gaze cannot depend on its own chain.'
       )
     }
   }
@@ -201,6 +252,7 @@ export function validateRigs(p) {
       const parts = preset.parts.map(x => x.id)
       check(
         !names.has(preset.name) &&
+          preset.parts.every(part => part.drawing === undefined || label(part.drawing)) &&
           new Set(parts).size === parts.length &&
           parts.includes(row.id) &&
           parts.every(id => p.layers.some(r => r.id === id)),
@@ -265,7 +317,8 @@ export function limbPose(p, row, frame, parent, upper, pin, read = r => poseAt(r
 }
 
 function matrix(p, index, frame, active, parentOnly, cache = new Map()) {
-  if (!parentOnly && cache.has(index)) return cache.get(index)
+  const cacheKey = frame + ':' + index
+  if (!parentOnly && cache.has(cacheKey)) return cache.get(cacheKey)
   const path = lineage(p, index)
   let result = identity
   let lowerId, tipId, solved
@@ -278,6 +331,8 @@ function matrix(p, index, frame, active, parentOnly, cache = new Map()) {
     const i = path[n],
       row = p.layers[i]
     let pose = row.id === lowerId ? solved.lower : row.id === tipId ? solved.tip : read(row)
+    if (row.gaze) pose = aimPose(p, i, frame, result, pose, active, cache)
+    if (row.pass) pose = passPose(p, i, frame, result, pose, active, cache)
     const pin = targetAt(p, row, frame, active, cache)
     if (pin?.enabled) {
       solved = limbPose(p, row, frame, result, pose, pin, read)
@@ -287,21 +342,91 @@ function matrix(p, index, frame, active, parentOnly, cache = new Map()) {
     }
     result = multiply(result, localMatrix(p, row, pose))
   }
-  if (!parentOnly) cache.set(index, result)
+  if (!parentOnly) cache.set(cacheKey, result)
   return result
 }
 export const worldMatrix = (p, index, frame, active) => matrix(p, index, frame, active, false)
 export const parentMatrix = (p, index, frame, active) => matrix(p, index, frame, active, true)
 
+export function validatePass(p, row, data) {
+  const anchor = a =>
+    validId(a?.id) && p.layers.some(r => r.id === a.id) && coordinate(a.x) && coordinate(a.y)
+  check(
+    !row.chain && !row.gaze && !isPart(p, row.id),
+    'Bake the existing constraint before setting up a pass.'
+  )
+  check(
+    anchor(data?.from) && anchor(data.to) && data.from.id !== data.to.id,
+    'Choose distinct hand layers with valid offsets.'
+  )
+  check(
+    Number.isInteger(data.first) &&
+      Number.isInteger(data.last) &&
+      data.first >= 1 &&
+      data.first < data.last &&
+      data.last <= 480 &&
+      ['smooth', 'linear'].includes(data.curve),
+    'Choose two or more frames and a blend curve.'
+  )
+}
+
+export function passPose(
+  p,
+  index,
+  frame,
+  parent = parentMatrix(p, index, frame),
+  pose = poseAt(p.layers[index], frame),
+  active,
+  cache = new Map()
+) {
+  const row = p.layers[index],
+    { from, to, first, last, curve } = row.pass
+  const anchor = a => {
+    const i = p.layers.findIndex(r => r.id === a.id)
+    const m = matrix(p, i, frame, active, false, cache)
+    const { x, y } = pivotOf(p, p.layers[i])
+    return transformPoint(m, [x + a.x, y + a.y])
+  }
+  const a = anchor(from),
+    b = anchor(to)
+  const t = Math.max(0, Math.min(1, (frame - first) / (last - first)))
+  const u = curve === 'smooth' ? t * t * (3 - 2 * t) : t
+  const [px, py] = transformPoint(
+    inverse(parent),
+    a.map((v, i) => v + (b[i] - v) * u)
+  )
+  const { x, y } = pivotOf(p, row)
+  return { ...pose, x: px - x, y: py - y }
+}
+
+export function aimPose(
+  p,
+  index,
+  frame,
+  parent = parentMatrix(p, index, frame),
+  pose = poseAt(p.layers[index], frame),
+  active,
+  cache = new Map()
+) {
+  const row = p.layers[index],
+    gaze = row.gaze
+  const i = p.layers.findIndex(r => r.id === gaze.target)
+  const position = matrix(p, i, Math.max(1, frame - gaze.lag), gaze.lag ? undefined : active, false, cache)
+  const world = pivotPoint(p, p.layers[i], position)
+  const local = transformPoint(inverse(parent), world)
+  const { x, y } = pivotOf(p, row)
+  return followPose(gaze, pose, local[0] - x - pose.x, local[1] - y - pose.y)
+}
+
 export const isPart = (p, id) => p.layers.some(r => r.chain && [r.chain.lower, r.chain.tip].includes(id))
 export const inBranch = (p, index, root) => lineage(p, index).includes(root)
 
-export function groupOpacity(p, index) {
+export function groupOpacity(p, index, frame = 1) {
   let weight = 1
   if (!p.layers[index].parent) return weight
   for (const i of lineage(p, index).slice(1)) {
     const r = p.layers[i]
-    if (r.isGroup) weight *= r.visible ? r.opacity / 100 : 0
+    if (r.isGroup) weight *= r.visible ? opacityAt(r, frame) / 100 : 0
   }
   return weight
 }
@@ -387,10 +512,20 @@ export function removeLayer(p, index, frame = 1) {
   )
   check(!removed.chain && !isPart(p, removed.id), 'Bake the IK chain before deleting this joint.')
   check(
-    !p.layers.some(r => r.chain?.contacts?.some(c => c.prop === removed.id)),
+    !p.layers.some(r =>
+      r.chain?.contacts?.some(c => c.prop === removed.id || c.handoff?.prop === removed.id)
+    ),
     'Clear contact ranges or bake the limb before deleting a tracked prop.'
   )
   check(p.layers.length > 1, 'The last layer cannot be removed.')
+  check(
+    !p.layers.some(r => r.gaze?.target === removed.id),
+    'Remove or bake the gaze before deleting its target.'
+  )
+  check(
+    !p.layers.some(r => r.pass && (r.pass.from.id === removed.id || r.pass.to.id === removed.id)),
+    'Remove or bake the prop pass before deleting its target.'
+  )
   let next = p
   p.layers.forEach((row, i) => {
     if (row.parent === removed.id) next = reparent(next, i, removed.parent, frame)
@@ -441,7 +576,7 @@ function remap(row, id, remapCel = cel => cel) {
 }
 
 export function copyLayer(row) {
-  const { chain, poseBook, ...copy } = remap(row, uid())
+  const { chain, poseBook, controller, ...copy } = remap(row, uid())
   if (chain)
     copy.keys = Object.fromEntries(Object.entries(row.keys).map(([f, { ik, ...pose }]) => [f, pose]))
   return { ...copy, name: row.name.slice(0, 75) + ' copy', locked: false }
@@ -510,6 +645,17 @@ function literalColors(cel, palette) {
 }
 
 function remapControls(row, ids, k = 1, dx = 0, dy = 0) {
+  if (row.pass) {
+    const move = a => {
+      check(ids.has(a.id), 'Include both hands or bake the prop pass before exporting this rig.')
+      return { id: ids.get(a.id), x: a.x * k, y: a.y * k }
+    }
+    row.pass = { ...row.pass, from: move(row.pass.from), to: move(row.pass.to) }
+  }
+  if (row.gaze) {
+    check(ids.has(row.gaze.target), 'Include the gaze target or bake gaze before exporting this rig.')
+    row.gaze = { ...row.gaze, target: ids.get(row.gaze.target), radius: row.gaze.radius * k }
+  }
   if (row.onion?.shift && k !== 1) {
     // Offsets are displacement vectors. Scale them without the centering translation.
     const shift = row.onion.shift.map(v => Math.max(-5000, Math.min(5000, Math.round(k * v))))
@@ -521,6 +667,16 @@ function remapControls(row, ids, k = 1, dx = 0, dy = 0) {
       row.chain.contacts = row.chain.contacts.map(c => ({
         ...c,
         ...(c.prop ? { prop: ids.get(c.prop) } : {}),
+        ...(c.handoff
+          ? {
+              handoff: {
+                ...c.handoff,
+                prop: ids.get(c.handoff.prop),
+                x: k * c.handoff.x + dx,
+                y: k * c.handoff.y + dy
+              }
+            }
+          : {}),
         x: k * c.x + dx,
         y: k * c.y + dy
       }))
@@ -531,6 +687,7 @@ function remapControls(row, ids, k = 1, dx = 0, dy = 0) {
       parts: item.parts
         .filter(part => ids.has(part.id))
         .map(part => ({
+          ...part,
           id: ids.get(part.id),
           pose: scaleKey(part.pose, k, dx, dy)
         }))
@@ -546,7 +703,7 @@ function scaleKey(key, k, dx, dy) {
 
 // The template uses the project codec, including PNG deduplication and all
 // project safety checks. Do not take along camera, audio or unrelated layers.
-export function exportRig(p, index, frame = 1) {
+export function exportRig(p, index, frame = 1, keepSwatches = false) {
   const root = p.layers[index]
   const selected = p.layers.filter((_, i) => lineage(p, i).includes(index))
   const temp = createProject(root.name, p.width, p.height, p.length, p.fps, null)
@@ -564,7 +721,8 @@ export function exportRig(p, index, frame = 1) {
         )
         return s.matte ? { ...s, matte: ids.get(s.matte) } : s
       })
-  const variants = templatePalette(p, selected)
+  const variants = templatePalette(p, selected, keepSwatches)
+  if (keepSwatches) temp.keepSwatches = true
   if (variants) Object.assign(temp, variants)
   temp.rigRoot = ids.get(root.id)
   temp.layers = selected.map(source => {
@@ -577,7 +735,7 @@ export function exportRig(p, index, frame = 1) {
       result.chain = {
         ...row.chain,
         contacts: row.chain.contacts.flatMap(c => {
-          if (!c.prop || ids.has(c.prop)) return [c]
+          if ((!c.prop || ids.has(c.prop)) && (!c.handoff || ids.has(c.handoff.prop))) return [c]
           return Array.from({ length: c.last - c.first + 1 }, (_, j) => {
             const f = c.first + j
             const { x, y, pole } = targetAt(p, source, f)
@@ -647,6 +805,7 @@ export function importRig(p, text, at = 0) {
   }
   const added = tpl.layers.map(source => {
     const row = remap(source, ids.get(source.id), adapt)
+    if (colors && row.overrides) row.overrides = row.overrides.map(colors.remap)
     row.parent = ids.get(source.parent) ?? null
     remapControls(row, ids, k, dx, dy)
     row.mask = ids.get(source.mask) ?? null

@@ -1,0 +1,275 @@
+#menu {
+  max-height: calc(100vh - 62px);
+  overflow: auto;
+}
+#cardStudio {
+  width: min(1510px, 98vw);
+  height: min(985px, 96vh);
+  max-height: 96vh;
+  padding: 0;
+  background: #22252c;
+  border-radius: 12px;
+  overflow: hidden;
+}
+#cardStudio[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#cardStudio .csTop,
+#cardStudio .csFoot,
+#cardStudio .csRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#cardStudio .csTop,
+#cardStudio .csFoot {
+  padding: 11px 15px;
+}
+#cardStudio .csTop h2 {
+  margin-right: 15px;
+}
+#cardStudio .csTop strong {
+  font-weight: 500;
+  color: var(--gold);
+  margin-left: auto;
+}
+#cardStudio .csGrid {
+  display: grid;
+  grid-template-columns: clamp(185px, 17vw, 250px) minmax(0, 1fr) clamp(235px, 19vw, 292px);
+  min-height: 0;
+  border-block: 1px solid var(--line);
+}
+#cardStudio .csRail {
+  overflow: auto;
+  min-width: 0;
+  padding: 12px;
+  background: #292c34;
+}
+#cardStudio .csRail h3,
+#cardStudio .csRow b {
+  font-size: 12px;
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+#cardStudio .csRail h3 {
+  padding: 12px 0 4px;
+}
+#cardStudio .csRail h3:first-child {
+  padding-top: 0;
+}
+#cardStudio button {
+  font-size: 12px;
+  white-space: nowrap;
+  padding: 0 9px;
+}
+#cardStudio .csRail button {
+  height: 28px;
+}
+#cardStudio .csFiles {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 6px;
+}
+#csList {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+#csList button {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  column-gap: 9px;
+  row-gap: 0;
+  text-align: left;
+  width: 100%;
+  height: 56px !important;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+#csList button img {
+  width: 42px;
+  height: 37px;
+  object-fit: contain;
+  grid-row: 1/3;
+  border-radius: 4px;
+  background: #1b1e25;
+}
+#csList button span,
+#csList button small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#csList button span {
+  align-self: end;
+  font-weight: 550;
+}
+#csList button small {
+  align-self: start;
+  color: var(--dim);
+  font-size: 11px;
+}
+#csList button.chosen {
+  background: #494239;
+  box-shadow: inset 3px 0 var(--gold);
+  color: #ffcf87;
+}
+#cardStudio .csFiles .csRow {
+  justify-content: space-between;
+  margin: 0 6px 8px;
+}
+#cardStudio .csDeck {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(115px, 29%);
+  background: #181b21;
+  min-height: 0;
+  padding: 14px;
+  gap: 8px;
+}
+#csPreview {
+  display: grid;
+  place-items: center;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+#csShot {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  object-fit: contain;
+  position: absolute;
+}
+#csHelp {
+  position: relative;
+  max-width: 370px;
+  line-height: 1.6;
+  padding: 22px;
+  border-radius: 12px;
+  background: #21242ef5;
+  color: #c6cdd9;
+  box-shadow: 0 8px 28px #0006;
+}
+#csHelp strong {
+  color: white;
+  font-size: 17px;
+  display: block;
+  margin-bottom: 6px;
+}
+#csMap {
+  background: #1f232b;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  touch-action: none;
+  cursor: crosshair;
+  border: 1px solid #383c46;
+  border-radius: 7px;
+}
+#cardStudio .csRow input[type='range'] {
+  flex: 1;
+  accent-color: var(--gold);
+  height: 22px !important;
+}
+#csRead {
+  white-space: nowrap;
+  color: #d1d5dc;
+  font-variant-numeric: tabular-nums;
+}
+#cardStudio .csRail input:not([type='checkbox']),
+#cardStudio .csRail select,
+#cardStudio .csDeck select {
+  width: 100%;
+  font-size: 12px !important;
+  height: 28px !important;
+  padding: 3px 6px;
+}
+#cardStudio input[type='checkbox'] {
+  height: 15px !important;
+  accent-color: var(--gold);
+}
+#cardStudio .csRail label {
+  font-size: 11px !important;
+  color: #bec4d1;
+  display: block;
+  min-width: 0;
+}
+#cardStudio .csRail label.inline {
+  display: flex;
+  margin-top: 6px;
+}
+#cardStudio .csPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 9px;
+  margin: 7px 0;
+}
+#cardStudio .csRail .csRow {
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+#cardStudio .csRail .csRow button {
+  flex-grow: 1;
+}
+#cardStudio hr {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  margin: 10px 0;
+}
+#cardStudio #csStatus {
+  flex: 1;
+  color: #b0baca;
+  font-size: 12px;
+  padding-right: 8px;
+}
+#cardStudio #csStatus.error {
+  color: #ffa492;
+}
+#cardStudio .csRail #csSearch {
+  margin: 0 0 9px;
+}
+#cardStudio .csFoot #csApply {
+  padding: 0 24px;
+}
+#csMode {
+  max-width: 108px;
+}
+#cardStudio .csRail #csObjEase {
+  width: 84px;
+}
+#csShot {
+  cursor: move;
+  touch-action: none;
+}
+#cardStudio .csRail details {
+  margin-top: 9px;
+  color: #bcc6d5;
+  font-size: 12px;
+  cursor: pointer;
+}
+@media (max-width: 1100px) {
+  #cardStudio .csTop h2 {
+    margin-right: 0;
+    font-size: 15px;
+  }
+  #cardStudio .csTop {
+    gap: 3px;
+    padding: 8px;
+  }
+  #cardStudio .csTop button {
+    padding: 0 6px;
+  }
+  #cardStudio .csTop strong {
+    font-size: 11px;
+  }
+  #cardStudio .csDeck {
+    padding: 7px;
+  }
+  #cardStudio #csRead {
+    font-size: 11px;
+  }
+}
