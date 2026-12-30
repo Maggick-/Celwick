@@ -139,10 +139,20 @@ test('desktop isolation, project round trip, cancellation and close protection',
   await page.click('#dialog .primary')
   await expect(page.locator('#dialog')).toBeHidden({ timeout: 60000 })
   await expect
-    .poll(() =>
-      readFile(archive)
-        .then(b => b.readUInt16LE(b.length - 12))
-        .catch(() => 0)
+    .poll(
+      async () => {
+        // Closing the options dialog starts the render. The final ZIP appears
+        // only once every PNG has been written and the native writer commits.
+        try {
+          const bytes = await readFile(archive)
+          assert.equal(bytes.readUInt32LE(bytes.length - 22), 0x06054b50)
+          return bytes.readUInt16LE(bytes.length - 12)
+        } catch (error) {
+          if (error.code === 'ENOENT') return 0
+          throw error
+        }
+      },
+      { timeout: 90000 }
     )
     .toBe(48)
   const complete = await readFile(archive)
