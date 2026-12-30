@@ -1,0 +1,28 @@
+{
+  "name": "celwick",
+  "productName": "Celwick",
+  "version": "0.1.0",
+  "description": "An open-source desktop studio for 2D animation.",
+  "author": "Celwick contributors",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "electron .",
+    "preview": "node scripts/preview.js",
+    "test": "node --test",
+    "test:desktop": "node --test e2e/desktop.js",
+    "test:editor": "node --test e2e/editor.js",
+    "package": "node scripts/package.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@playwright/test": "1.66.1",
+    "@resvg/resvg-js": "2.6.2",
+    "electron": "45.8.3"
+  }
+}
