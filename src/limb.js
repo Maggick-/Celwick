@@ -18,21 +18,28 @@ export function poleSide(start, pin) {
 
 // Solve on the world-space circle intersection. Unreachable targets stop at
 // the nearest reachable point. Keep wrist rotation relative to the forearm.
-export function solveLimb(start, middle, end, pin) {
+export function solveLimb(start, middle, end, pin, limits) {
   const to = [pin.x, pin.y]
   const a = distance(start, middle),
     b = distance(middle, end)
   if (Math.min(a, b) < 1e-7) return null
   const actual = distance(start, to)
-  const span = Math.max(Math.abs(a - b), Math.min(a + b, actual))
+  // Restrict the reachable annulus using the law of cosines. Flexion is
+  // measured from a straight limb, independent of drawing orientation.
+  function reach(angle) {
+    if (angle === 0) return a + b
+    if (angle === 180) return Math.abs(a - b)
+    return Math.sqrt(a * a + b * b + 2 * a * b * Math.cos((angle * Math.PI) / 180))
+  }
+  const span = Math.max(reach(limits?.max ?? 180), Math.min(reach(limits?.min ?? 0), actual))
   const axis = actual < 1e-7 ? heading(start, middle) : heading(start, to)
   const theta =
     span < 1e-7 ? 0 : Math.acos(Math.max(-1, Math.min(1, (a * a + span * span - b * b) / (2 * a * span))))
   const first = axis + poleSide(start, pin) * theta
-  const second = Math.atan2(
-    span * Math.sin(axis) - a * Math.sin(first),
-    span * Math.cos(axis) - a * Math.cos(first)
-  )
+  const second =
+    span < 1e-7
+      ? first + Math.PI
+      : Math.atan2(span * Math.sin(axis) - a * Math.sin(first), span * Math.cos(axis) - a * Math.cos(first))
   const upper = turn(first - heading(start, middle))
   return {
     upper,

@@ -1,5 +1,7 @@
 # Build and review a sequence
 
+See [Review a board and exchange an edit](BOARD12.md) for shot approvals, revisions, printable contact sheets and OpenTimelineIO exchange.
+
 Press **Q** or choose **Sequence** in the top bar. The first board starts with the current scene. **Try example** replaces the local assembly with three editable shots for five seconds of action. **Undo** brings your board back during this session. **Save as…** first to keep a named copy.
 
 ![A three-cut sequence in the Celwick editor](sequence.png)
@@ -17,6 +19,8 @@ Press **Q** or choose **Sequence** in the top bar. The first board starts with t
 
 ## Export
 
+For long jobs, open **Queue…** to [pause, prioritize and reuse completed frames](STUDIO13.md#pause-a-batch-and-resume-it-later). **Batch PNG** still works for a single pass.
+
 - **Review WebM** produces one continuous movie. Transparent areas use white. Sound is optional. Source audio is mixed to stereo and the picture cut determines placement at 48 kHz.
 - **Batch PNG** renders one ZIP with a folder for each shot. Each starts at `frame-0001.png` and contains exactly the frames used in the assembly. Transparent edges remain transparent.
 - The first source added sets resolution and frame rate while it remains in the board. Other sources fit inside that canvas without stretching. Celwick samples pictures at the output rate and rounds cumulative durations at each cut. Each cut gets at least one frame. A rate change may repeat or skip drawings.
@@ -30,3 +34,5 @@ Select a layer and choose **Layer FX → Effect groups…**. Create a group, nam
 Members flatten together at the position of the front member. This changes how intervening layers overlap. Keep members adjacent if the intervening art must remain behind them. Use a Rig layer group for parent transforms and per-child opacity.
 
 **Export → Layered frame · OpenRaster** writes the current camera view as an `.ora` file. Each visible layer becomes a PNG. Each isolated effect group becomes one combined PNG. Camera transforms, masks and opacity are baked. Ordinary blend modes are recorded in the layer stack. Paint applications may interpret blend modes differently. A merged preview and thumbnail accompany the layers. Keep the Celwick project to continue editing rig keys, vector points or sound.
+
+[Import OpenRaster](STUDIO13.md#bring-layered-paint-into-a-scene) to revise a single background or start a new shot. See [Lighting](STUDIO13.md#light-a-character) for reusable graphs and a separate matte input.

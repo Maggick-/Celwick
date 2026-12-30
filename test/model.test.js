@@ -61,7 +61,7 @@ test('retiming cannot overwrite a drawing and shortening trims both tracks', () 
   assert.equal(row.keys[10].x, 80)
 })
 test('reject unsupported formats, invalid frames, remote artwork and unsafe sizes', () => {
-  for (const patch of [{ version: 4 }, { width: 1e8 }, { layers: [] }, { fps: 0 }])
+  for (const patch of [{ version: 5 }, { width: 1e8 }, { layers: [] }, { fps: 0 }])
     assert.throws(() => parseProject(JSON.stringify({ ...demo(), ...patch })))
   const p = demo()
   p.layers[0].cels[1].image = 'https://example.com/'

@@ -34,12 +34,14 @@ export function pathPoints(p, index, frame, camera, screen) {
   return record.sampled.map(pt => transformPoint(view, pt))
 }
 
-export function motionPath(g, p, index, frame, zoom, camera, screen) {
+export function motionPath(g, p, index, frame, zoom, camera, screen, radius = 0) {
   const row = camera ? p.camera : p.layers[index]
   const points = pathPoints(p, index, frame, camera, screen)
   g.save()
   g.beginPath()
-  points.forEach(([x, y], n) => (n ? g.lineTo(x, y) : g.moveTo(x, y)))
+  const first = radius ? Math.max(1, frame - radius) : 1,
+    last = radius ? Math.min(p.length, frame + radius) : p.length
+  points.slice(first - 1, last).forEach(([x, y], n) => (n ? g.lineTo(x, y) : g.moveTo(x, y)))
   g.strokeStyle = '#192137'
   g.lineWidth = 3 / zoom
   g.stroke()
@@ -57,8 +59,8 @@ export function motionPath(g, p, index, frame, zoom, camera, screen) {
     g.fill()
     g.stroke()
   }
-  for (let f = 1; f <= p.length; f++) if (f !== frame && !row.keys[f]) marker(f)
-  for (const f of Object.keys(row.keys)) marker(+f)
+  for (let f = first; f <= last; f++) if (f !== frame && !row.keys[f]) marker(f)
+  for (const f of Object.keys(row.keys)) if (+f >= first && +f <= last) marker(+f)
   marker(frame)
   g.restore()
 }

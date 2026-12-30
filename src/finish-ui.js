@@ -2,16 +2,20 @@ import { clamp, drawing, frames, heldAt, parseProject, serialize } from './model
 import { celBounds } from './drawing.js'
 import { raster } from './render.js'
 import { icon } from './icons.js'
+import { particleDialog } from './particle-ui.js'
 import {
   pathTool,
   cleanStroke,
   compatible,
+  suggestReverse,
+  paintWeight,
   breakdown,
   saveVariant,
   applyVariant,
   defaultStrip,
   stripSpace,
   bendCel,
+  reviseStrip,
   bakeStrip
 } from './finish.js'
 
@@ -162,7 +166,9 @@ function cleanup(p, cel, index, firstPoint, apply) {
     <p id="sampleCount"></p>
     <div id="widthBox">
       <div class="pair">${num('widthPoint', 'Point', sample + 1, 1, current.points.length)}${num('widthPct', 'Width (%)', 100, 0, 100)}</div>
-      ${num('widthSpread', 'Feather (points)', 0, 0, 500)}
+      <div class="pair">${num('widthSpread', 'Feather', 0, 0, 500)}
+        <label class="field">Measure<select id="widthUnit"><option value="pixels">Pixels</option><option value="samples">Points</option></select></label>
+      </div>
       <div class="finishTools">${secondary('widthApply', 'Set width')}${secondary('widthTaper', 'Taper')}${secondary('widthFlat', 'Even')}</div>
     </div>
     ${num('cleanTolerance', 'Simplify tolerance (px)', 1, 0, 30)}
@@ -171,6 +177,10 @@ function cleanup(p, cel, index, firstPoint, apply) {
     secondary('cleanReset', 'Reset') + '<button id="cleanApply" class="primary">Apply edits</button>'
   )
   $('widthBox').hidden = initial.tool === 'polygon'
+  $('widthUnit').onchange = () => {
+    $('widthSpread').max = $('widthUnit').value === 'pixels' ? 10000 : 500
+  }
+  $('widthUnit').onchange()
   function refresh() {
     sample = clamp(sample, 0, current.points.length - 1)
     $('sampleCount').textContent =
@@ -212,11 +222,15 @@ function cleanup(p, cel, index, firstPoint, apply) {
   $('widthApply').onclick = () =>
     attempt(() => {
       sample = requiredNumber('widthPoint') - 1
+      const pivot = current.points[sample]
       current = cleanStroke(current, 'width', {
         index: sample,
         width: requiredNumber('widthPct') / 100,
-        spread: requiredNumber('widthSpread')
+        [$('widthUnit').value === 'pixels' ? 'radius' : 'spread']: requiredNumber('widthSpread')
       })
+      // Feather boundaries may have added a point before the selected one.
+      if (!current.points[sample].slice(0, 2).every((v, i) => v === pivot[i]))
+        sample = current.points.findIndex(([x, y]) => x === pivot[0] && y === pivot[1])
       refresh()
     })
   for (const [id, op] of [
@@ -258,10 +272,14 @@ function inbetween(p, index, frame, source, commit, toast) {
     `
     <p>Frame ${start} · stroke ${source + 1} → frame ${end}</p>
     <label class="field">Match to<select id="matchStroke"></select></label>
-    <label class="inline"><input id="matchReverse" type="checkbox">Reverse target points</label>
+    <div class="finishTools"><label class="inline"><input id="matchReverse" type="checkbox">Reverse target points</label>${secondary('matchAuto', 'Auto')}</div>
     <div class="pair">${num('matchFrame', 'Place at', at, start + 1, end - 1)}${num('matchPct', 'Toward target (%)', Math.round((100 * (at - start)) / (end - start)), 0, 100)}</div>
     <label class="inline"><input id="showMatch" type="checkbox" checked>Show both paths</label>
-    <p>Red is the source and blue is the target. The dots mark their first points. Only the paired stroke moves. The other marks come from the first drawing.</p>`,
+    <p id="matchHint">Click a red vertex then a blue vertex, or enter point numbers. Open endpoints already match.</p>
+    <div class="pair">${num('sourceMark', 'Red point', 1, 1, a.points.length)}${num('targetMark', 'Blue point', 1, 1, 1)}</div>
+    <div class="finishTools">${secondary('pairAdd', 'Pair points')}${secondary('pairUndo', 'Undo pair')}${secondary('pairClear', 'Clear')}</div>
+    <div id="pairList"></div>
+    <p>Only the paired stroke moves. The other marks come from the first drawing.</p>`,
     '<button class="primary" id="matchApply">Insert drawing</button>'
   )
   const list = $('matchStroke')
@@ -271,6 +289,19 @@ function inbetween(p, index, frame, source, commit, toast) {
     )
   )
   list.value = choices.includes(source) ? source : choices[0]
+  let draw,
+    pairs = [],
+    picking = 'source'
+  const setDefaults = () => {
+    const b = dest[+list.value]
+    $('targetMark').max = b.points.length
+    $('sourceMark').value = a.points.length > 2 ? 2 : 1
+    $('targetMark').value = b.points.length > 2 ? 2 : 1
+    $('matchAuto').disabled = a.tool === 'polygon'
+    pairs = []
+    picking = 'source'
+  }
+  setDefaults()
   const create = () =>
     breakdown(
       p,
@@ -280,18 +311,27 @@ function inbetween(p, index, frame, source, commit, toast) {
       Number(list.value),
       requiredNumber('matchFrame'),
       requiredNumber('matchPct') / 100,
-      $('matchReverse').checked
+      $('matchReverse').checked,
+      pairs
     )
   function refresh() {
     attempt(() => {
       const next = create()
       const target = dest[+list.value]
-      const draw = preview(
+      draw = preview(
         next.layers[index].cels[+$('matchFrame').value],
         p,
         [...a.points, ...target.points],
         0.8
       )
+      $('pairList').textContent =
+        pairs.map(([s, d]) => s + 1 + ' ↔ ' + (d + 1)).join('   ·   ') || 'No landmarks'
+      $('pairUndo').disabled = $('pairClear').disabled = !pairs.length
+      $('matchHint').textContent =
+        'Click a ' +
+        (picking === 'source' ? 'red' : 'blue') +
+        ' vertex or enter point numbers, then pair. ' +
+        (a.tool === 'polygon' ? 'The first pair starts the loop.' : 'Open endpoints already match.')
       if (!$('showMatch').checked) return
       for (const [stroke, color] of [
         [a, '#f55862'],
@@ -305,12 +345,77 @@ function inbetween(p, index, frame, source, commit, toast) {
         for (const [x, y] of points) g.lineTo(x, y)
         if (stroke.tool === 'polygon') g.closePath()
         g.stroke()
+        let last
+        for (const pt of points) {
+          if (last && Math.hypot(pt[0] - last[0], pt[1] - last[1]) * draw.scale < 11) continue
+          draw.dot(pt, color, 5)
+          last = pt
+        }
         draw.dot(points[0], color)
+        const selected = stroke.points[+$(stroke === a ? 'sourceMark' : 'targetMark').value - 1]
+        if (selected) draw.dot(selected, '#fffdd4', 9)
       }
+      const g = draw.g
+      g.setLineDash([6 / draw.scale, 5 / draw.scale])
+      for (const [i, j] of pairs) {
+        const x = a.points[i],
+          y = target.points[j]
+        g.beginPath()
+        g.moveTo(...x)
+        g.lineTo(...y)
+        g.strokeStyle = '#ffc061'
+        g.stroke()
+        draw.dot(x, '#ffc061', 11)
+        draw.dot(y, '#ffc061', 11)
+      }
+      g.setLineDash([])
     })
   }
-  for (const id of ['matchStroke', 'matchReverse', 'matchFrame', 'matchPct', 'showMatch'])
+  for (const id of ['matchReverse', 'matchFrame', 'matchPct', 'showMatch', 'sourceMark', 'targetMark'])
     $(id).oninput = refresh
+  list.onchange = () => {
+    setDefaults()
+    refresh()
+  }
+  $('matchAuto').onclick = () => {
+    $('matchReverse').checked = suggestReverse(a, dest[+list.value])
+    refresh()
+  }
+  $('finishPreview').onpointerdown = e => {
+    if (!draw || !$('showMatch').checked) return
+    const pt = draw.point(e)
+    const stroke = picking === 'source' ? a : dest[+list.value]
+    let min = Infinity
+    stroke.points.forEach(([x, y], i) => {
+      const d = (x - pt[0]) ** 2 + (y - pt[1]) ** 2
+      if (d < min) {
+        min = d
+        $(picking + 'Mark').value = i + 1
+      }
+    })
+    picking = picking === 'source' ? 'target' : 'source'
+    refresh()
+  }
+  $('pairAdd').onclick = () =>
+    attempt(() => {
+      pairs.push([requiredNumber('sourceMark') - 1, requiredNumber('targetMark') - 1])
+      try {
+        create()
+      } catch (err) {
+        pairs.pop()
+        throw err
+      }
+      picking = 'source'
+      refresh()
+    })
+  $('pairUndo').onclick = () => {
+    pairs.pop()
+    refresh()
+  }
+  $('pairClear').onclick = () => {
+    pairs = []
+    refresh()
+  }
   $('matchApply').onclick = () =>
     attempt(() => {
       const next = create()
@@ -335,30 +440,56 @@ function bend(p, index, frame, commit) {
     'Bend strip',
     `
     <div class="pair"><label class="field">Direction<select id="bendAxis"><option value="right">Right</option><option value="left">Left</option><option value="down">Down</option><option value="up">Up</option></select></label>${num('bendRoot', 'Pinned (%)', initial.root, 0, 95)}</div>
-    ${['middle', 'tip'].map(k => '<div class="pair">' + ['X', 'Y'].map(a => num(k + a, (k === 'tip' ? 'Tip ' : 'Middle ') + a + ' (px)', Math.round(initial[k + a]), -100000, 100000)).join('') + '</div>').join('')}
+    <div class="finishTools">${secondary('bendHandles', 'Handles')}${secondary('bendPaint', 'Paint weights')}</div>
+    <div id="handleFields">
+    ${['middle', 'curl', 'tip'].map(k => '<div class="pair">' + ['X', 'Y'].map(a => num(k + a, k[0].toUpperCase() + k.slice(1) + ' ' + a + ' (px)', Math.round(initial[k + a] || 0), -100000, 100000)).join('') + '</div>').join('')}
+    </div>
+    <div id="weightFields" hidden>
+      <div class="pair">${num('paintRadius', 'Radius (px)', Math.max(10, Math.round(p.width / 16)), 1, 5000)}${num('paintValue', 'Influence (%)', 0, 0, 100)}</div>
+      <div class="finishTools">${secondary('paintUndo', 'Undo paint')}${secondary('paintClear', 'Full influence')}</div>
+      <p>Paint on the resting drawing. Blue stays still and gold follows the strip. The root stays pinned even at full influence.</p>
+    </div>
     <div class="pair">${num('bendCount', 'New drawings', Math.max(1, Math.min(6, Math.floor((p.length - frame) / 2))), 1, 48)}
     <label class="field">Frame step<select id="bendStep"><option>1</option><option selected>2</option><option>4</option></select></label></div>
     <label class="inline"><input id="bendLoop" type="checkbox">Return to rest</label>
+    <label class="inline"><input id="bendCopy" type="checkbox">Revise on copy, hide original</label>
     <label class="inline"><input id="bendWeights" type="checkbox" checked>Show weights</label>
-    <p>Drag the gold handles. The blue root stays pinned. Bake adds independent cels after frame ${frame} and saves these settings on the source drawing.</p>`,
+    <p>Drag the gold controls. The coral handle curls the outer half. Bake adds drawings after frame ${frame}.</p>`,
     secondary('bendReset', 'Rest') +
       secondary('bendSave', 'Save settings') +
       '<button id="bendApply" class="primary">Bake motion</button>'
   )
   $('bendAxis').value = initial.axis
-  const keys = ['middleX', 'middleY', 'tipX', 'tipY']
+  if (initial.timing) {
+    $('bendCount').value = initial.timing.count
+    $('bendStep').value = initial.timing.step
+    $('bendLoop').checked = initial.timing.loop
+  }
+  let painting = false,
+    weights = initial.weights,
+    brushPoint
+  const weightHistory = []
+  const keys = ['middleX', 'middleY', 'curlX', 'curlY', 'tipX', 'tipY']
   const controls = () => ({
     axis: $('bendAxis').value,
     root: requiredNumber('bendRoot'),
+    ...(weights && { weights }),
     ...Object.fromEntries(keys.map(k => [k, requiredNumber(k)]))
   })
   let view, space, drag
   function refresh() {
     attempt(() => {
       const strip = controls()
+      $('paintUndo').disabled = !weightHistory.length
+      $('paintClear').disabled = !weights
+      $('handleFields').hidden = painting
+      $('weightFields').hidden = !painting
+      $('bendPaint').classList.toggle('active', painting)
+      $('bendHandles').classList.toggle('active', !painting)
+      $('bendWeights').disabled = painting
       space = stripSpace(cel, strip)
       const { left, top, right, bottom, rest, delta } = space
-      const bent = bendCel(cel, strip)
+      const bent = painting ? cel : bendCel(cel, strip)
       view = preview(
         bent,
         p,
@@ -369,6 +500,37 @@ function bend(p, index, frame, commit) {
         0.58
       )
       const { g } = view
+      if (painting) {
+        // Use the same rest-space samples as the deformation. Include long
+        // segments so artists can paint a small part of a two-point line.
+        for (const s of cel.strokes)
+          if (pathTool(s)) {
+            let last
+            for (let i = 0; i < s.points.length; i++) {
+              const a = s.points[i],
+                b = s.points[(i + 1) % s.points.length]
+              const n =
+                i + 1 < s.points.length || s.tool === 'polygon'
+                  ? clamp(Math.ceil((Math.hypot(a[0] - b[0], a[1] - b[1]) * view.scale) / 10), 1, 128)
+                  : 1
+              for (let j = 0; j < n; j++) {
+                const x = a[0] + ((b[0] - a[0]) * j) / n,
+                  y = a[1] + ((b[1] - a[1]) * j) / n
+                if (last && Math.hypot(x - last[0], y - last[1]) * view.scale < 6) continue
+                const t = space.parameter([x, y]) === 0 ? 0 : space.weight([x, y])
+                view.dot([x, y], `hsl(${200 - 160 * t} 90% 64%)`, 7)
+                last = [x, y]
+              }
+            }
+          }
+        if (brushPoint) {
+          g.beginPath()
+          g.arc(...brushPoint, Math.max(1, +$('paintRadius').value), 0, Math.PI * 2)
+          g.strokeStyle = '#fff'
+          g.stroke()
+        }
+        return
+      }
       if ($('bendWeights').checked) {
         g.strokeStyle = '#76d3e9'
         g.setLineDash([8 / view.scale, 8 / view.scale])
@@ -384,7 +546,12 @@ function bend(p, index, frame, commit) {
               if (last && Math.hypot(last[0] - pt[0], last[1] - pt[1]) * view.scale < 12) continue
               const t = space.parameter(pt)
               const [x, y] = delta(t)
-              view.dot([pt[0] + x, pt[1] + y], `hsl(${195 - t * 155} 90% 64%)`, 6)
+              const weight = space.weight(pt)
+              view.dot(
+                [pt[0] + x * weight, pt[1] + y * weight],
+                `hsl(${195 - t * weight * 155} 90% 64%)`,
+                6
+              )
               last = pt
             }
           }
@@ -396,27 +563,79 @@ function bend(p, index, frame, commit) {
       g.stroke()
       view.dot(handle(0), '#6ccafa', 14)
       view.dot(handle(0.5), '#ffc061', 16)
+      view.dot(handle(0.75), '#ff9275', 14)
       view.dot(handle(1), '#ffc061', 16)
     })
   }
   const canvas = $('finishPreview')
+  function pushWeights() {
+    weightHistory.push(weights)
+    if (weightHistory.length > 32) weightHistory.shift()
+  }
+  const applyBrush = (point, prev = point) => {
+    const radius = requiredNumber('paintRadius'),
+      value = requiredNumber('paintValue')
+    const n = clamp(Math.ceil((Math.hypot(point[0] - prev[0], point[1] - prev[1]) / radius) * 2), 1, 24)
+    for (let i = 1; i <= n; i++) {
+      const p = point.map((v, k) => prev[k] + ((v - prev[k]) * i) / n)
+      weights = paintWeight(space, weights, p, radius, value)
+    }
+    brushPoint = point
+    refresh()
+  }
+  $('bendPaint').onclick = () => {
+    painting = true
+    refresh()
+  }
+  $('bendHandles').onclick = () => {
+    painting = false
+    brushPoint = undefined
+    refresh()
+  }
+  $('paintUndo').onclick = () => {
+    weights = weightHistory.pop()
+    refresh()
+  }
+  $('paintClear').onclick = () => {
+    pushWeights()
+    weights = undefined
+    refresh()
+  }
   canvas.onpointerdown = e => {
     if (!view || !space) return
     const [x, y] = view.point(e)
+    if (painting)
+      return attempt(() => {
+        requiredNumber('paintRadius')
+        requiredNumber('paintValue')
+        pushWeights()
+        canvas.setPointerCapture(e.pointerId)
+        drag = { id: e.pointerId }
+        applyBrush([x, y])
+      })
     for (const [k, t] of [
       ['tip', 1],
+      ['curl', 0.75],
       ['middle', 0.5]
     ]) {
       const [u, v] = space.rest(t),
         [dx, dy] = space.delta(t)
       if (Math.hypot(u + dx - x, v + dy - y) * view.scale <= 36) {
         canvas.setPointerCapture(e.pointerId)
-        drag = { k, u, v, id: e.pointerId }
+        drag = { k, u: x - Number($(k + 'X').value), v: y - Number($(k + 'Y').value), id: e.pointerId }
         break
       }
     }
   }
   canvas.onpointermove = e => {
+    if (painting && view) {
+      if (drag?.id === e.pointerId) attempt(() => applyBrush(view.point(e), brushPoint))
+      else {
+        brushPoint = view.point(e)
+        refresh()
+      }
+      return
+    }
     if (drag?.id !== e.pointerId) return
     const [x, y] = view.point(e)
     $(drag.k + 'X').value = clamp(Math.round(x - drag.u), -100000, 100000)
@@ -424,6 +643,12 @@ function bend(p, index, frame, commit) {
     refresh()
   }
   canvas.onlostpointercapture = () => (drag = null)
+  canvas.onpointerleave = () => {
+    if (painting && !drag) {
+      brushPoint = undefined
+      refresh()
+    }
+  }
   for (const id of ['bendAxis', 'bendRoot', 'bendWeights', ...keys]) $(id).oninput = refresh
   $('bendReset').onclick = () => {
     for (const k of keys) $(k).value = 0
@@ -432,14 +657,17 @@ function bend(p, index, frame, commit) {
   const save = bake =>
     attempt(() => {
       const step = +$('bendStep').value
-      const next = bakeStrip(
+      const count = requiredNumber('bendCount')
+      const loop = $('bendLoop').checked
+      const write = bake && $('bendCopy').checked ? reviseStrip : bakeStrip
+      const next = write(
         p,
         index,
         frame,
-        controls(),
-        bake ? requiredNumber('bendCount') : 0,
+        { ...controls(), timing: { count, step, loop } },
+        bake ? count : 0,
         step,
-        $('bendLoop').checked
+        loop
       )
       commit(next, index, bake ? frame + step : frame)
       close()
@@ -459,6 +687,14 @@ export function finishPanel({ state, commit, stop, toast, selected, patchStroke 
     '<label class="slider" id="sealLine" hidden>Seal gaps<input id="gap" type="range" min="0" max="20" value="0"><output id="gapOut">Off</output></label>'
   )
   $('colorLabel').insertAdjacentHTML('afterend', secondary('palettes', 'Palette variants…'))
+  $('effects')
+    .querySelector('.heading')
+    .insertAdjacentHTML('afterend', secondary('emitParticles', 'Particles…'))
+  $('finishTools').insertAdjacentHTML('beforeend', secondary('pointParticles', 'Particles…'))
+  $('emitParticles').onclick = $('pointParticles').onclick = () => {
+    stop()
+    particleDialog(state(), commit, { modal, num, secondary, requiredNumber, attempt })
+  }
   $('palettes').onclick = () => {
     stop()
     palettes(state().project, commit)

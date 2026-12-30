@@ -1,5 +1,6 @@
 import { parseProject, serialize } from './model.js'
 import { frameSample, mixWindow, hasSound } from './audio.js'
+import { readReview, revise } from './review.js'
 
 export const boardLimit = 96 * 1024 * 1024
 const guard = (ok, message = 'Invalid Celwick sequence.') => {
@@ -23,7 +24,13 @@ export function relink(board, id, project, label = project.name) {
     !board.cuts.some(c => c.id === id && c.last > project.length),
     'Replacement is too short. Trim all linked cuts first.'
   )
-  return { ...board, sources: board.sources.map(s => (s.id === id ? { id, label, project } : s)) }
+  return {
+    ...board,
+    sources: board.sources.map(s =>
+      s.id === id ? { id, label, project, versionId: crypto.randomUUID() } : s
+    ),
+    cuts: board.cuts.map(c => (c.id === id ? revise(c, 'Source replaced') : c))
+  }
 }
 // Each cut keeps its own inclusive source range. Quantize cumulative time,
 // so a sequence of mixed-rate cuts does not accumulate rounding errors.
@@ -48,12 +55,21 @@ export function compile(board) {
         s.id.length > 0 &&
         s.id.length <= 80 &&
         !byId.has(s.id) &&
+        (s.versionId === undefined ||
+          (typeof s.versionId === 'string' && s.versionId.length > 0 && s.versionId.length <= 80)) &&
         typeof s.label === 'string' &&
         s.label.length <= 260
     )
     byId.set(s.id, s)
   }
-  const { fps = 24, width = 1280, height = 720 } = board.sources[0]?.project ?? {}
+  const { width = 1280, height = 720 } = board.sources[0]?.project ?? {}
+  const fps = board.outputFps ?? board.sources[0]?.project.fps ?? 24
+  guard(Number.isInteger(fps) && fps >= 1 && fps <= 60, 'Invalid sequence frame rate.')
+  guard(
+    board.outputStart === undefined ||
+      (Number.isSafeInteger(board.outputStart) && Math.abs(board.outputStart) <= 1e9),
+    'Invalid sequence timecode.'
+  )
   let length = 0,
     seconds = 0
   const spans = board.cuts.map(c => {
@@ -69,10 +85,14 @@ export function compile(board) {
       'Check the in and out frames for ' + source.label + '.'
     )
     guard(typeof c.note === 'string' && c.note.length <= 500)
+    guard(
+      c.poster === undefined || (Number.isInteger(c.poster) && c.poster >= c.first && c.poster <= c.last),
+      'Thumbnail falls outside the cut.'
+    )
     const start = length + 1
     seconds += (c.last - c.first + 1) / project.fps
     length = Math.max(start, Math.round(seconds * fps))
-    return { ...c, ...source, start, end: length }
+    return { ...c, ...source, review: readReview(c.review), start, end: length }
   })
   guard(length <= 12000 && length / fps <= 600, 'Keep the sequence within 12,000 frames and ten minutes.')
   return { name: board.name, width, height, fps, length, spans }
@@ -92,9 +112,10 @@ export function boardText(board) {
   compile(board)
   const text = JSON.stringify({
     ...board,
-    sources: board.sources.map(({ id, label, project }) => ({
+    sources: board.sources.map(({ id, label, project, versionId }) => ({
       id,
       label,
+      ...(versionId && { versionId }),
       project: JSON.parse(serialize(project))
     }))
   })
@@ -111,10 +132,13 @@ export function parseBoard(text) {
   const board = {
     format: data.format,
     name: data.name,
+    ...(data.outputFps !== undefined && { outputFps: data.outputFps }),
+    ...(data.outputStart !== undefined && { outputStart: data.outputStart }),
     cuts: data.cuts,
-    sources: data.sources.map(({ id, label, project }) => ({
+    sources: data.sources.map(({ id, label, project, versionId }) => ({
       id,
       label,
+      ...(versionId !== undefined && { versionId }),
       project: parseProject(JSON.stringify(project))
     }))
   }

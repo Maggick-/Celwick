@@ -224,6 +224,21 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
         (row.visible === false ? ' muted' : '') +
         '">'
       const keys = frames(row.cels || {})
+      if (!cam) {
+        for (const n of row.onion?.tags || []) {
+          html += '<span class="onionTagMark" style="left:' + x(n) + 'px"></span>'
+        }
+        for (const c of row.chain?.contacts || []) {
+          html +=
+            '<span class="contactMark ' +
+            (c.prop ? 'tracked' : 'fixed') +
+            '" style="left:' +
+            ((c.first - 1) * step + 1) +
+            'px;width:' +
+            ((c.last - c.first + 1) * step - 2) +
+            'px"></span>'
+        }
+      }
       for (const n of row.cuePins || []) {
         html +=
           '<span class="cuePinMark" style="left:' + (n - 1) * step + 'px;width:' + step + 'px"></span>'

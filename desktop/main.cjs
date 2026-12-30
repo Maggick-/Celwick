@@ -3,7 +3,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { pathToFileURL } = require('node:url')
-const { begin } = require('./output.cjs')
+const { begin, publishFile } = require('./output.cjs')
 
 const source = path.join(__dirname, '..', 'src')
 const entry = path.join(source, 'index.html')
@@ -11,6 +11,9 @@ const entryURL = pathToFileURL(entry).href
 const mac = process.platform === 'darwin'
 const projects = ['celwick', 'json']
 const formats = new Map([
+  ['otio', 'OpenTimelineIO timeline'],
+  ['otioz', 'OpenTimelineIO archive'],
+  ['pdf', 'PDF contact sheet'],
   ['celboard', 'Celwick sequence'],
   ['ora', 'OpenRaster frame'],
   ['celwick', 'Celwick project'],
@@ -63,7 +66,7 @@ async function replaceFile(file, data) {
     } finally {
       await handle.close()
     }
-    await fs.rename(temp, file)
+    await publishFile(temp, file)
   } catch (error) {
     await fs.unlink(temp).catch(() => {})
     throw error

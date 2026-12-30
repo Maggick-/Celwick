@@ -1,8 +1,27 @@
 # Celwick roadmap
 
-**1.0.0-rc.1** combines the planned 0.6 through 0.9 features and the 1.0 release engineering work. A stable tag depends on the remaining platform checks. Start with the [feature guide](docs/FEATURES.md), [release validation](docs/VALIDATION.md) or [research and acceptance tests](docs/RESEARCH.md).
+**1.3.0-rc.1** includes the planned 1.1, 1.2 and 1.3 features. It remains a release candidate while the platform checks below are open. See [what is in the editor](docs/FEATURES.md), [what passed locally](docs/VALIDATION.md) and [the research backlog](docs/RESEARCH.md).
 
-## Implemented in the candidate
+## Delivered through 1.3
+
+| Milestone | Try it | Result to check |
+| --- | --- | --- |
+| 1.1 · Revisions | [Move the Cable Car strap at frame 13](docs/POSES11.md). Limit the elbow, lift a pin, then compare tagged drawings with offsets. [Approve a cut](docs/BOARD12.md) and revise a shared source. | The wrist follows the revised strap throughout the 48-frame shot within reach. Only affected cuts need review again. The contact PDF includes decisions and revision notes. |
+| 1.2 · Interchange | [Package a mixed-rate edit](docs/BOARD12.md), [revise a painted layer and restart a paused render](docs/STUDIO13.md). | Five cuts use four proxies and last 144 frames at 24 fps. An updated background keeps its vector edits. Of 120 requested PNGs, the first 96 survive a restart and only 24 need rendering. |
+| 1.3 · Drawing and effects | [Open Petal](docs/ART13.md). Adjust a seam, curl the ribbon, revise a seeded particle pass and match corners on two drawings. [Light the fox and build a street in perspective](docs/STUDIO13.md). | The root remains pinned, hand edits survive on the original take and particles repeat from the same seed. The preview matches exported PNGs at 11, 23 and 36. Guides stay out of the picture. |
+
+## Proposed milestones
+
+Each entry below is a proposal. Timing depends on artist feedback and the platform checks. The [feature experiments](docs/RESEARCH.md) describe the references, measurements and risks.
+
+| Target | Priorities | Exit exercise |
+| --- | --- | --- |
+| 1.4 · Timing and retakes | Pose labels, cycle and ping-pong paste, time stretch, multi-frame edits and printable exposure sheets. | Retime one 24-frame walk to 32 frames. Test the return step, planted contacts, pinned mouth and timing sheet against the edited scene. |
+| 1.5 · Character acting | Pose slider, head-turn grid, moving handoff, gaze target, and offline dialogue timing study. | Move a look from a bird to a handle, take hold and deliver a line. Match the baked and live poses and record manual mouth corrections. |
+| 1.6 · Ink and color | More art planes, fill boundaries, textured lines, palette overrides and scanned cleanup. | Scan a short pencil pass, clean and color it, then make a night version without changing the daylight palette. |
+| 1.7 · Editorial and delivery | Revision comparison, sound and transition exchange, proxy refresh, animated opacity and preview caching. | Replace one of four shared sources, deliver updated proxies and a dissolve with audio, compare an external editor's cut and review only changes. |
+
+## Delivered from 0.6 to 1.0
 
 | Milestone | Try it | What to verify |
 | --- | --- | --- |
@@ -12,9 +31,9 @@
 | 0.9 · Assemble a sequence | [Over the pass](docs/SEQUENCE.md). Press Q, choose Try example, trim, reorder and relink. Export a review WebM and a batch of PNGs. | The original cut lasts 120 frames at 24 fps. A duplicate shares artwork but keeps its own note and in/out points. Verify that a cancelled export leaves the previous file intact. |
 | 1.0 · Protect and distribute work | Recover an interrupted edit, remap commands, open old projects and export a layered still. Follow [installer instructions](docs/INSTALLERS.md). | The Windows package recovers the last snapshot after a renderer crash. Earlier file formats reopen with matching pictures in the tested scenes. Compare local results and remaining checks below. |
 
-## Stable 1.0 release gates
+## Checks remaining before a stable release
 
-- [x] Preserve v1 and v2 projects as fixtures and compare pictures before and after migration to v3.
+- [x] Preserve v1, v2 and v3 projects and compare representative pictures before and after migration to v4.
 - [x] Verify two-track WebM, sequence relinking, layered frame structure, abort after 132 MiB of real archive writes and multi-shot recovery.
 - [x] Exercise a Windows portable build, keyboard navigation, synthetic pressure and high-DPI Chrome. Record timing and heap observations.
 - [x] Build a Windows installer and portable ZIPs for Windows x64, Apple silicon and Intel Mac. Provide build scripts, checksums and test instructions.
@@ -22,16 +41,6 @@
 - [ ] Verify pressure, eraser and fast drawing strokes on real Windows and Mac pen hardware. Complete a keyboard-only audit including the timeline, rig picker and complex dialogs.
 - [ ] Compare the layered frame in two paint applications. Rebuild on independent hosts and document differences. Sign the release artifacts and notarize the Mac packages using maintainer credentials.
 - [ ] Promote only after recorded results pass. Keep all artifacts clearly marked as candidates until then.
-
-## After 1.0
-
-| Target | Priorities | Exit exercise |
-| --- | --- | --- |
-| 1.1 · Revisions | Prop-relative IK, range pins, joint limits, tagged onion skins, board revisions and printable contact sheets. | Move only the strap at frame 13 and verify a stable hand. Review a three-shot retake and identify which cuts need approval. |
-| 1.2 · Interchange | OpenTimelineIO import/export, OpenRaster import and a resumable render queue. | Exchange a mixed-rate sequence, revise a paint layer, interrupt output at frame 97 and resume while retaining completed frames. |
-| 1.3 · Drawing and effects | Landmark pairing, editable cloth weights, reusable lighting graphs and seeded particle drawings. | Revise a scarf loop and a landing dust pass without changing the pinned seam or particle placements after reopening. |
-
-The [research log](docs/RESEARCH.md) records evidence, scope and tests. Interview cutout and hand-drawn animators before choosing a recognition engine or general node editor. These targets have no fixed release dates.
 
 ## Delivered through 0.5
 

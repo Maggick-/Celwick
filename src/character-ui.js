@@ -1,8 +1,10 @@
-import { pinAt, poleSide } from './limb.js'
-import { inverse, transformPoint, isPart } from './rig.js'
+import { poleSide } from './limb.js'
+import { inverse, transformPoint, isPart, targetAt, activeContact, canParent } from './rig.js'
 import { cameraMatrix } from './drawing.js'
 import {
   chainPoints,
+  contactRange,
+  jointLimits,
   groupLayers,
   ungroup,
   savePose,
@@ -46,6 +48,34 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
         <label class="rigCheck"><input type="checkbox" id="ikAngle"> Hold end rotation</label>
         <label class="rigCheck"><input type="checkbox" id="ikGuide" checked> Show joints and target</label>
         <p id="ikStatus"></p>
+        <details id="contactPanel">
+          <summary>Contact range <small id="ikAnchor"></small></summary>
+          <section>
+            <label>Follow<select id="ikProp"></select></label>
+            <div class="rigPair">
+              <label>In<input type="number" min="1" id="ikFirst"></label>
+              <label>Out<input type="number" min="1" id="ikLast"></label>
+            </div>
+            <p>Keep this grip at the playhead’s position relative to the prop or the scene. A new target or FK key releases it.</p>
+            <div class="rigPair">
+              <button class="primary" id="ikAttach">Pin range</button>
+              <button id="ikRelease">Clear range</button>
+            </div>
+            <div id="ikRanges"></div>
+          </section>
+        </details>
+        <details id="limitPanel">
+          <summary>Joint limits <small id="ikLimit"></small></summary>
+          <section>
+            <p>Limit elbow or knee bend for this chain. 0° is straight and 180° is fully folded.</p>
+            <div class="rigPair">
+              <label>Min °<input id="ikMin" type="number" min="0" max="180"></label>
+              <label>Max °<input id="ikMax" type="number" min="0" max="180"></label>
+              <button class="secondary" id="ikLimits">Apply</button>
+              <button id="ikRelax">Reset</button>
+            </div>
+          </section>
+        </details>
         <button id="ikBake" title="Replace IK with ordinary rotation keys on every frame. Undo restores the chain.">Bake motion and unbind</button>
       </section>
     </details>
@@ -124,7 +154,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
   function refresh(p, index, frame) {
     const row = p.layers[index],
       chain = row.chain,
-      pin = pinAt(row, frame)
+      pin = targetAt(p, row, frame)
     if (row !== previousRow || frame !== previousFrame || panel.hidden) mode(false)
     if (previousLayers !== p.layers || previousRow !== row) {
       const changed = previousRow?.id !== row.id
@@ -148,6 +178,33 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
         get('ikJoints').textContent = [row.name, elbow.name, end.name].join(' → ')
         for (const id of ['ikPick', 'ikSet', 'ikX', 'ikY', 'ikSwitch', 'ikBake'])
           get(id).disabled = row.locked || elbow.locked
+        for (const id of ['ikAttach', 'ikRelease', 'ikLimits', 'ikRelax'])
+          get(id).disabled = row.locked || elbow.locked || end.locked
+        const prop = get('ikProp'),
+          min = chain.limits?.min ?? 0,
+          max = chain.limits?.max ?? 180
+        get('ikMin').value = min
+        get('ikMax').value = max
+        get('ikLimit').textContent = min === 0 && max === 180 ? 'Free' : min + '° – ' + max + '°'
+        prop.replaceChildren(new Option('Scene · fixed point', ''))
+        p.layers.forEach((r, i) => {
+          if (canParent(p, index, i)) prop.add(new Option(i + 1 + ' · ' + r.name, r.id))
+        })
+        get('ikFirst').max = get('ikLast').max = p.length
+        const ranges = get('ikRanges')
+        ranges.replaceChildren()
+        for (const interval of chain.contacts ?? []) {
+          const b = document.createElement('button')
+          b.textContent =
+            interval.first +
+            '–' +
+            interval.last +
+            '  ·  ' +
+            (p.layers.find(r => r.id === interval.prop)?.name ?? 'Scene')
+          b.title = 'Select this range for editing or removal'
+          b.onclick = () => selectContact(interval, frame, p.length)
+          ranges.append(b)
+        }
       }
       const book = row.poseBook ?? []
       get('poseCount').textContent = book.length ? String(book.length) : ''
@@ -178,6 +235,12 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
       previousRow = row
       previousLayers = p.layers
     }
+    const contact = activeContact(row, frame)
+    if (chain) {
+      const label = p.layers.find(r => r.id === contact?.prop)?.name
+      get('ikAnchor').textContent = contact ? label || 'Scene' : 'Off'
+      selectContact(contact, frame, p.length)
+    }
     previousFrame = frame
     get('ikMode').textContent = chain ? (pin?.enabled ? 'Pinned' : 'FK') : ''
     if (!chain) return
@@ -192,7 +255,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
     const miss = active ? Math.hypot(tx - pin.x, ty - pin.y) : 0
     get('ikStatus').textContent =
       miss > 0.05
-        ? 'Out of reach by ' + miss.toFixed(1) + ' px. Move the target or shoulder closer.'
+        ? 'Out of reach by ' + miss.toFixed(1) + ' px. Check joint limits or move the target.'
         : active
           ? (row.keys[frame]?.ik ? 'Target key' : 'Interpolated target') +
             ' · Frame ' +
@@ -200,6 +263,11 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
             ' · Pole ' +
             (pin.polePoint ? 'point' : poleSide(start, pin) === 1 ? 'right' : 'left')
           : 'FK · Rotate the joints with Move or pin the current end position.'
+  }
+  function selectContact(c, frame, length) {
+    get('ikFirst').value = c?.first ?? frame
+    get('ikLast').value = c?.last ?? length
+    get('ikProp').value = c?.prop ?? ''
   }
   function run(fn, select) {
     stop()
@@ -223,9 +291,9 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
         )
     }
   const target = (p, i, f, x, y) => {
-    const pin = pinAt(p.layers[i], f)
+    const pin = targetAt(p, p.layers[i], f)
     const current = pin?.enabled ? p : pinHere(p, i, f)
-    return pinTarget(current, i, f, { ...pinAt(current.layers[i], f), x, y })
+    return pinTarget(current, i, f, { ...targetAt(current, current.layers[i], f), x, y })
   }
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && picking) mode(false)
@@ -241,7 +309,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
       e.stopPropagation()
       run((p, i, f) => {
         const [x, y] = transformPoint(inverse(cameraMatrix(p, f, p.layers[i].depth)), scenePoint(e))
-        if (setPole) return pinTarget(p, i, f, { ...pinAt(p.layers[i], f), polePoint: [x, y] })
+        if (setPole) return pinTarget(p, i, f, { ...targetAt(p, p.layers[i], f), polePoint: [x, y] }, true)
         return target(p, i, f, x, y)
       })
     },
@@ -250,12 +318,35 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
   get('ikSet').onclick = () => run((p, i, f) => target(p, i, f, x.valueAsNumber, y.valueAsNumber))
   get('ikBind').onclick = () => run((p, i, f) => connectLimb(p, i, f, lower.value, tip.value))
   get('ikSwitch').onclick = () =>
-    run((p, i, f) => (pinAt(p.layers[i], f)?.enabled ? switchFK(p, i, f) : pinHere(p, i, f)))
+    run((p, i, f) => (targetAt(p, p.layers[i], f)?.enabled ? switchFK(p, i, f) : pinHere(p, i, f)))
   get('ikFlip').onclick = () =>
     run((p, i, f) => {
-      const pin = pinAt(p.layers[i], f)
-      return pinTarget(p, i, f, { ...pin, polePoint: null, pole: -poleSide(chainPoints(p, i, f)[0], pin) })
+      const pin = targetAt(p, p.layers[i], f)
+      return pinTarget(
+        p,
+        i,
+        f,
+        { ...pin, polePoint: null, pole: -poleSide(chainPoints(p, i, f)[0], pin) },
+        true
+      )
     })
+  const interval = clear =>
+    run((p, i, f) =>
+      contactRange(
+        p,
+        i,
+        f,
+        get('ikFirst').valueAsNumber,
+        get('ikLast').valueAsNumber,
+        get('ikProp').value || null,
+        clear
+      )
+    )
+  get('ikAttach').onclick = () => interval(false)
+  get('ikRelease').onclick = () => interval(true)
+  get('ikLimits').onclick = () =>
+    run((p, i) => jointLimits(p, i, get('ikMin').valueAsNumber, get('ikMax').valueAsNumber))
+  get('ikRelax').onclick = () => run((p, i) => jointLimits(p, i, 0, 180))
   get('ikBake').onclick = () => run(bakeLimb)
   get('ikAngle').onchange = e => run((p, i, f) => holdRotation(p, i, f, e.target.checked))
   guide.onchange = redraw
@@ -292,7 +383,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
     if (!row.chain || panel.hidden || !details.open || !guide.checked) return
     const projection = cameraMatrix(p, frame, row.depth)
     const joints = chainPoints(p, index, frame).map(pt => transformPoint(projection, pt))
-    const pin = pinAt(row, frame)
+    const pin = targetAt(p, row, frame)
     g.save()
     g.strokeStyle = '#172231'
     g.lineWidth = 4 / zoom

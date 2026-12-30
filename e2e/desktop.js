@@ -124,6 +124,38 @@ test('desktop isolation, project round trip, cancellation and close protection',
   })
   assert.deepEqual(await readFile(archive), complete)
 
+  // Carry the board through the packaged PDF and cached ZIP save paths.
+  const contact = path.join(scratch, 'Review.pdf')
+  await instance.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+  }, contact)
+  await page.click('nav [data-action=sequence]')
+  await page.click('#cutExample')
+  await page.click('#boardPDF')
+  await expect
+    .poll(
+      () =>
+        readFile(contact)
+          .then(b => b.subarray(0, 5).toString())
+          .catch(() => ''),
+      { timeout: 20000 }
+    )
+    .toBe('%PDF-')
+  const queued = path.join(scratch, 'Shots.zip')
+  await instance.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+  }, queued)
+  await page.click('#cutQueue')
+  await page.click('#queueStart')
+  await expect(page.locator('#jobStatus')).toContainText('Ready · 120 rendered', { timeout: 100000 })
+  await page.click('#queueSave')
+  await expect(page.locator('#jobStatus')).toContainText('Saved ', { timeout: 30000 })
+  const frames = await readFile(queued)
+  assert.equal(frames.readUInt16LE(frames.length - 12), 120)
+  assert.ok(frames.includes('shot-03/frame-0048.png'))
+  await page.click('#queueClose')
+  await page.click('#boardClose')
+
   await instance.evaluate(({ dialog }) => {
     dialog.showSaveDialog = dialog.showOpenDialog = async () => ({ canceled: true })
   })

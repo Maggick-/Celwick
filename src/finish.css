@@ -10,6 +10,53 @@
   height: 29px;
   white-space: nowrap;
 }
+#finishTools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+#emitParticles {
+  margin-bottom: 8px;
+  width: 100%;
+}
+#emitScreen {
+  text-align: center;
+}
+#emitScreen #finishPreview {
+  position: static;
+  max-height: 50vh;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+}
+#emitClock {
+  height: 6px !important;
+  flex: 1;
+}
+#emitScreen .finishTools {
+  align-items: center;
+  gap: 14px;
+}
+#emitPlay {
+  flex: none;
+  min-width: 62px;
+}
+#emitCounter {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  min-width: 76px;
+}
+#emitColor {
+  width: 100%;
+  height: 30px !important;
+}
+#emitPhysics summary {
+  color: var(--gold);
+  cursor: pointer;
+  margin: 7px 0;
+}
+#emitNote {
+  min-height: 40px;
+}
 #finishTools button {
   font-size: 11px;
   padding: 0 3px;
@@ -81,6 +128,44 @@ dialog.finishWide {
 .finishDialog .heading {
   display: flex;
   justify-content: space-between;
+}
+.finishDialog #pairList {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  overflow: auto;
+  max-height: 58px;
+}
+.finishDialog .finishTools .inline {
+  margin-top: 0;
+}
+.finishDialog .finishTools button.active {
+  background: #ffc06126;
+  color: var(--gold);
+}
+.finishDialog .field input,
+.finishDialog .field select {
+  height: 30px !important;
+}
+.finishDialog .pair .field {
+  min-width: 0;
+}
+.finishDialog .finishTools button {
+  padding-inline: 6px;
+}
+.finishDialog .pair .field input {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 750px) {
+  .finishDialog .pair .field {
+    margin-block: 2px;
+  }
+  .finishDialog .finishGrid {
+    align-items: start;
+  }
+  .finishDialog #finishPreview {
+    position: sticky;
+    top: 0;
+  }
 }
 @media (max-width: 1070px) {
   #finishTools {

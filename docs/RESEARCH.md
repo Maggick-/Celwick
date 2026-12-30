@@ -2,6 +2,60 @@
 
 Updated 30 December 2026. The current [feature inventory](FEATURES.md) describes the release candidate. The estimates below are relative engineering sizes. Priorities reflect what we could reproduce in short projects. Artist interviews and long production trials are still needed.
 
+## What the 1.3 experiments established
+
+- **Keep construction lines out of artwork.** [Harmony’s two-point guide](https://docs.toonboom.com/help/harmony-25/premium/drawing/edit-2-points-perspective-guide.html) and [Blender’s camera safe areas](https://docs.blender.org/manual/en/latest/render/cameras.html) informed the camera overlay. Celwick projects a line endpoint in camera space and stores only its drawing coordinates. [Try the street exercise](STUDIO13.md#draw-a-street-in-perspective).
+- **Give lights a separate silhouette.** The [Harmony highlight node](https://docs.toonboom.com/help/harmony-25/premium/reference/node/combine/highlight-node.html) helped identify a smaller first step toward node editing. Celwick takes a raw matte, restricts inputs to earlier outputs and lets the artist save a recipe independently of the shot. The [lighting regression](../e2e/lighting.js) compares exported pictures at three poses.
+- **Preserve the artist’s revisions.** The [OpenRaster layer stack](https://www.openraster.org/baseline/layer-stack-spec.html) defines ordering, visibility and compositing. A Celwick revision places a new raster base at the playhead and keeps vector corrections on that drawing. The next compatibility trial needs external paint software and a mixed stack of isolated and pass-through folders.
+- **Separate rendering from delivery.** [OpenToonz batch rendering](https://opentoonz.readthedocs.io/en/latest/rendering_the_animation.html) informed prioritizing jobs. Celwick caches individual verified pictures, so the artist can interrupt a job without losing all completed work. Archive assembly still starts from the first selected frame. Test disk pressure on a lower-capacity machine before raising limits.
+- **Preserve editing decisions across tools.** The [OpenTimelineIO bundle specification](https://opentimelineio.readthedocs.io/en/latest/tutorials/otio-filebundles.html) informed the exchange format. The [board trial](BOARD12.md#validation) covers the reference library. A real production editor round trip remains an important test of media compatibility, notes and timing.
+
+## Twenty proposed features after 1.3
+
+These are design proposals inferred from the cited workflows. The acceptance checks are Celwick experiments. The order favors revisions to drawings and timing, followed by character controls, painting and exchange. **S**, **M** and **L** indicate relative implementation size. They are independent of the benefit to an artist.
+
+### 1.4 · Timing and retakes
+
+| Feature | First production test | Scope and reference |
+| --- | --- | --- |
+| Named pose types | Distinguish keys, breakdowns, extremes and contacts from ordinary onion tags. Filter a walk to contacts only. Move a range and verify each label travels with the drawing. | S · [Harmony drawing marks](https://docs.toonboom.com/help/harmony-25/premium/paperless-animation/about-mark-drawing.html) |
+| Cycle paste | Repeat a blink forward, backward and ping-pong. Choose linked drawings or independent copies. Test the seam with a one-frame closure and an intentional blank. | M · [Harmony cycles](https://docs.toonboom.com/help/harmony-25/premium/cut-out-animation/create-cycle.html) |
+| Range time stretch | Stretch a 24-frame walk to 32 frames. Preview collisions and select whether keys, contact ranges and labels follow. Preserve pinned dialogue and undo together. | M · [OpenToonz Xsheet timing](https://opentoonz.readthedocs.io/en/latest/working_in_xsheet.html) |
+| Multi-frame correction | Move a nose on the middle of five drawings. Let the correction taper toward both ends. Keep locked layers fixed and warn on shared drawings. | L · [Blender multi-frame editing](https://docs.blender.org/manual/en/5.0/grease_pencil/multiframe.html) |
+| Printable exposure sheet | Give an assistant a sheet of 96 frames with numbered holds, mouth labels, notes and markers. Verify page breaks at both 24 and 30 fps. | M · [OpenToonz Xsheet workflow](https://opentoonz.readthedocs.io/en/latest/working_in_xsheet.html) |
+
+### 1.5 · Character acting
+
+| Feature | First production test | Scope and reference |
+| --- | --- | --- |
+| Pose slider | Sweep a saved expression through neutral, skeptical and surprised. Reproduce each endpoint exactly. Choose the switch point of a discrete mouth drawing. | M · [Harmony slider](https://docs.toonboom.com/help/harmony-25/premium/reference/dialog-box/slider-wizard-dialog-box.html) |
+| Two-axis head turns | Build a three-by-three pose grid. Evaluate the same look from two drag directions and after reopening. Check eyebrows, hair and a parented accessory. | L · [Harmony grid](https://docs.toonboom.com/help/harmony-25/premium/master-controller/about-grid-wizard.html) |
+| Blended contact handoff | Transfer a handle between two hands over six frames. Measure wrist position and speed at both ends. Retain an editable range after a prop revision. | L · [Blender Child Of](https://docs.blender.org/manual/en/latest/animation/constraints/relationship/child_of.html) |
+| Gaze target | Follow a moving bird with eyes first and head second. Clamp head turn to 25°, reject circular dependencies and compare a baked version frame by frame. | M · [Blender Damped Track](https://docs.blender.org/manual/en/latest/animation/constraints/tracking/damped_track.html) |
+| Local mouth cue generation | Use artist-supplied speech. Compare the manual workflow with a local process feeding the current importer. Record closure errors and correction time. Keep pinned poses and a fully manual route. | L · [Rhubarb output](https://github.com/DanielSWolf/rhubarb-lip-sync#json-format) |
+
+### 1.6 · Ink and color
+
+| Feature | First production test | Scope and reference |
+| --- | --- | --- |
+| Overlay and underlay planes | Put a cheek highlight above ink and a rim behind paint on one drawing. Erase on each plane separately and compare exported layers. | M · [Harmony art layers](https://docs.toonboom.com/help/harmony-25/premium/paperless-animation/about-art-layer.html) |
+| Editable fill boundaries | Derive invisible paint contours from an ink drawing. Close a sleeve gap, fill it, hide ink and inspect the paint shape at 400% zoom. | L · [Harmony line to colour art](https://docs.toonboom.com/help/harmony-25/premium/reference/dialog-box/configure-line-art-to-colour-art-dialog-box.html) |
+| Directional pencil texture | Apply a local monochrome texture along a tapered line. Bend the line and check that grain follows it consistently in preview and export. | L · [Harmony pencil textures](https://docs.toonboom.com/help/harmony-25/premium/drawing/about-pencil-line-texture.html) |
+| Palette overrides per instance | Put two copies of a rig in one shot. Change only one coat in moonlight, then return to the base colors without duplicating the drawings. | M · [Harmony colour override](https://docs.toonboom.com/help/harmony-25/premium/reference/node/filter/colour-override-node.html) |
+| Scan cleanup and registration | Import a skewed pencil sequence. Align reference marks, preserve light lines, preview a threshold sweep and retain original scans. Measure drift on the held background. | L · [OpenToonz scanned cleanup](https://opentoonz.readthedocs.io/en/latest/cleaning-up_scanned_drawings.html) |
+
+### 1.7 · Editorial and delivery
+
+| Feature | First production test | Scope and reference |
+| --- | --- | --- |
+| Visual revision comparison | Retain a lightweight approved thumbnail, compare with a changed panel side by side and jump only to changed cuts. Measure the board size overhead. | M · [Storyboard Pro change tracking](https://docs.toonboom.com/help/storyboard-pro-22/storyboard/supervision/about-track-change.html) |
+| Sound tracks and dissolves | Exchange a dialogue stem and a 12-frame dissolve with an editing application. Check handles, returned duration and impulse alignment. Reject unsupported edits before changing the board. | L · [Blender OTIO](https://docs.blender.org/manual/en/latest/video_editing/interchange/opentimelineio.html) |
+| Incremental proxy delivery | Update one of four sources in a directory bundle. Verify untouched file hashes and timestamps, then move the folder and re-open it offline. | M · [OTIO file bundles](https://opentimelineio.readthedocs.io/en/latest/tutorials/otio-filebundles.html) |
+| Animated opacity | Fade in mist under a held character over 17 frames. Check interpolation at the start, midpoint and end in the alpha channel of exported PNGs. | M · [Krita animation curves](https://docs.krita.org/en/reference_manual/dockers/animation_curves.html) |
+| Memory-bounded preview cache | Replay a five-shot board with large backgrounds, then change one drawing. Count missed frames, cache hits and peak memory under a fixed budget. | L · [Blender sequencer cache](https://docs.blender.org/manual/en/5.0/editors/video_sequencer/sequencer/sidebar/cache.html) |
+
+See also [tracing and constraints](POSES11.md#checks-and-further-research), [landmark tracks, gradient weights and particle emission](ART13.md#research-queue) and [print templates and interchange](BOARD12.md#further-features-to-investigate). For artist trials, use the same original shot in both versions, record the number of actions and the time to correct mistakes, and ask which edits felt risky to undo.
+
 ## Decisions in the 1.0 candidate
 
 - Keep each cut’s timing and notes separate from the drawing project. [Krita’s storyboard editor](https://docs.krita.org/en/reference_manual/dockers/storyboard_docker.html) puts shot context next to its picture. Celwick duplicates share a source, so a revised performance only needs to be relinked once. The [sequence exercise](SEQUENCE.md) checks this.
@@ -10,7 +64,9 @@ Updated 30 December 2026. The current [feature inventory](FEATURES.md) describes
 - Preserve manual acting choices. [Rhubarb's JSON output](https://github.com/DanielSWolf/rhubarb-lip-sync#json-format) provides timed mouth labels. The editor imports that data and previews collisions, with no recognition service or uploads. See [Dialogue and timing](PERFORMANCE.md) for the supported fields.
 - The [character notes](CHARACTER.md) and [cleanup experiments](FINISH.md) expand the research into foot orientation, joint limits, trajectory comparison, landmark matching and stroke falloff.
 
-## Next experiments in priority order
+## Experiments proposed at 1.0
+
+Items 1–8 now have working implementations in 1.3. Item 9 remains a proposed trial. The table preserves their original targets.
 
 | Priority | Artist task and evidence | Smallest useful test | Size |
 | --- | --- | --- | --- |
@@ -26,7 +82,7 @@ Updated 30 December 2026. The current [feature inventory](FEATURES.md) describes
 
 ## Earlier research log
 
-These nine proposals were written for version 0.5. The release candidate implements the initial workflows in all nine areas. A general node editor, unrestricted mesh deformation, automatic recognition and external editorial interchange remain open.
+These nine proposals were written for version 0.5. The release candidate implements the initial workflows in all nine areas. A general node editor, unrestricted mesh deformation, automatic recognition and broader editorial interchange remain open.
 
 ## What changed during this review
 

@@ -34,14 +34,15 @@ function fileStem(name) {
   return !clean || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(clean) ? 'Celwick' : clean
 }
 
-// ZIP32, method 0. PNG data is already compressed. Use a fixed DOS date and
+// ZIP32, stored by default. OTIOZ uses raw DEFLATE for its small metadata
+// files and keeps media directly accessible. Use a fixed DOS date and
 // ASCII entry names so identical exports produce identical archives.
 const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0)
   return value
 })
 
-function crc32(data) {
+export function crc32(data) {
   let crc = 0xffffffff
   for (let i = 0; i < data.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ data[i]) & 255]
   return (crc ^ 0xffffffff) >>> 0
@@ -51,16 +52,23 @@ export async function writeZip(entries, append, signal) {
   const directory = []
   let offset = 0,
     count = 0
-  for await (const { name, data } of entries) {
+  for await (const { name, data, deflate = false } of entries) {
     signal?.throwIfAborted()
     if (++count >= 65535) throw Error('Too many frames for a ZIP.')
     const label = utf8.encode(name)
+    let content = data
+    if (deflate) {
+      const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'))
+      content = new Uint8Array(await new Response(stream).arrayBuffer())
+      signal?.throwIfAborted()
+    }
     const header = new DataView(new ArrayBuffer(30))
     header.setUint32(0, 0x04034b50, true)
     header.setUint16(4, 20, true)
+    if (deflate) header.setUint16(8, 8, true)
     header.setUint16(12, 0x21, true) // January 1, 1980
     header.setUint32(14, crc32(data), true)
-    header.setUint32(18, data.length, true)
+    header.setUint32(18, content.length, true)
     header.setUint32(22, data.length, true)
     header.setUint16(26, label.length, true)
     const record = new DataView(new ArrayBuffer(46))
@@ -69,8 +77,8 @@ export async function writeZip(entries, append, signal) {
     new Uint8Array(record.buffer).set(new Uint8Array(header.buffer, 4), 6)
     record.setUint32(42, offset, true)
     directory.push(new Uint8Array(record.buffer), label)
-    await append(join([new Uint8Array(header.buffer), label, data]))
-    offset += header.byteLength + label.length + data.length
+    await append(join([new Uint8Array(header.buffer), label, content]))
+    offset += header.byteLength + label.length + content.length
   }
   const end = new DataView(new ArrayBuffer(22))
   end.setUint32(0, 0x06054b50, true)
@@ -305,6 +313,7 @@ export async function exportScene({
   progress = () => {},
   append,
   entryName,
+  frameReader,
   includeAudio = hasSound(project)
 }) {
   signal?.throwIfAborted()
@@ -341,7 +350,8 @@ export async function exportScene({
       let total = 0
       async function* entries() {
         for (let n = 1; n <= length; n++) {
-          const bytes = await png(n)
+          signal?.throwIfAborted()
+          const bytes = frameReader ? await frameReader(n) : await png(n)
           yield { name: entryName?.(n) || 'frame-' + numbered(n) + '.png', data: bytes }
           if (n < length) progress(n / length)
         }

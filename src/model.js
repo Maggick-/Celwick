@@ -2,6 +2,7 @@ import { uid, migrateRigs, validateRigs, writeCel } from './rig.js'
 import { validateAudio } from './audio.js'
 import { validateEffects } from './effects.js'
 import { validateVariants, validateStrip } from './finish.js'
+import { validateParticles } from './particles.js'
 
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 export const inks = [
@@ -69,7 +70,7 @@ export function createProject(
   background = '#ffffff'
 ) {
   return {
-    version: 3,
+    version: 4,
     name,
     width,
     height,
@@ -198,6 +199,17 @@ export function resize(project, length) {
     layers: project.layers.map(r => ({
       ...r,
       ...(r.cuePins ? { cuePins: r.cuePins.filter(n => n <= length) } : {}),
+      ...(r.onion ? { onion: { ...r.onion, tags: r.onion.tags.filter(n => n <= length) } } : {}),
+      ...(r.chain?.contacts
+        ? {
+            chain: {
+              ...r.chain,
+              contacts: r.chain.contacts
+                .filter(c => c.first <= length)
+                .map(c => ({ ...c, last: Math.min(length, c.last) }))
+            }
+          }
+        : {}),
       cels: trim(r.cels),
       keys: trim(r.keys)
     }))
@@ -243,7 +255,7 @@ export function parseProject(text) {
   } catch {
     throw new Error('Cannot read this file as a Celwick project.')
   }
-  check([1, 2, 3].includes(p?.version), 'Unsupported project. Open a version 1, 2 or 3 .celwick file.')
+  check([1, 2, 3, 4].includes(p?.version), 'Unsupported project. Open a version 1–4 .celwick file.')
   const integer = (n, a, b) => Number.isInteger(n) && n >= a && n <= b
   const num = (n, a, b) => Number.isFinite(n) && n >= a && n <= b
   const label = n => typeof n === 'string' && n.trim().length > 0 && n.length <= 80
@@ -271,7 +283,7 @@ export function parseProject(text) {
     for (const r of p.layers)
       Object.assign(r, { mask: null, blend: 'source-over', invert: false, depth: 100 })
   }
-  p.version = 3
+  p.version = 4
   validateAudio(p)
   check(Array.isArray(p.palette) && integer(p.palette.length, 1, 60))
   const swatches = new Set()
@@ -323,6 +335,26 @@ export function parseProject(text) {
   for (const row of p.layers) {
     check(object(row) && label(row.name) && color(row.color) && num(row.opacity, 0, 100))
     check(typeof row.visible === 'boolean' && typeof row.locked === 'boolean')
+    validateParticles(row.particles)
+    if (row.onion !== undefined) {
+      const o = row.onion
+      if (o?.shift !== undefined)
+        check(
+          Array.isArray(o.shift) && o.shift.length === 4 && o.shift.every(n => integer(n, -5000, 5000)),
+          'Invalid onion skin offsets.'
+        )
+      check(
+        object(o) &&
+          ['frame', 'drawing', 'tag'].includes(o.mode) &&
+          integer(o.before, 0, 6) &&
+          integer(o.after, 0, 6) &&
+          integer(o.opacity, 1, 100) &&
+          Array.isArray(o.tags) &&
+          o.tags.length <= p.length &&
+          o.tags.every((n, i) => integer(n, 1, p.length) && n > (o.tags[i - 1] ?? 0)),
+        'Invalid onion skin settings.'
+      )
+    }
     if (row.cuePins !== undefined)
       check(
         Array.isArray(row.cuePins) &&

@@ -1,3 +1,4 @@
+import { validateLight, runLight } from './light.js'
 // Effects operate on an isolated, flattened group at the front member's depth.
 const kinds = {
   brightness: ['Brightness', 0, 250, 120, '%'],
@@ -18,6 +19,8 @@ export function validateEffects(p) {
   for (const s of stacks) {
     check(typeof s?.id === 'string' && s.id.length > 0 && s.id.length <= 80 && !ids.has(s.id))
     ids.add(s.id)
+    if (s.graph !== undefined) validateLight(s.graph)
+    if (s.matte !== undefined) check(s.graph && p.layers.some(r => r.id === s.matte))
     check(
       typeof s.name === 'string' &&
         s.name.trim() &&
@@ -34,7 +37,7 @@ export function validateEffects(p) {
   for (const row of p.layers) check(row.fxStack === undefined || ids.has(row.fxStack))
 }
 
-export function renderGroups(g, p, draw, buffer) {
+export function renderGroups(g, p, draw, buffer, raw, include) {
   const levels = new Map()
   for (let i = 0; i < p.layers.length; i++) {
     const row = p.layers[i]
@@ -47,6 +50,8 @@ export function renderGroups(g, p, draw, buffer) {
       continue
     }
     if (levels.get(id) !== i) continue
+    if (!p.layers.some((row, k) => row.fxStack === id && row.visible && (!include || include(row, k))))
+      continue
     const group = p.fxStacks.find(s => s.id === id)
     const target = buffer('group', p.width, p.height)
     for (let j = p.layers.length - 1; j >= i; j--) if (p.layers[j].fxStack === id) draw(target, j)
@@ -59,7 +64,20 @@ export function renderGroups(g, p, draw, buffer) {
             : type + '(' + value + kinds[type][4] + ')'
         )
         .join(' ') || 'none'
-    g.drawImage(target.canvas, 0, 0)
+    let image = target.canvas
+    if (group.graph) {
+      let matte = null
+      if (group.matte) {
+        const tmp = buffer('lightMatte', p.width, p.height)
+        raw(
+          tmp,
+          p.layers.findIndex(r => r.id === group.matte)
+        )
+        matte = tmp.canvas
+      }
+      image = runLight(group.graph, image, matte, buffer)
+    }
+    g.drawImage(image, 0, 0)
     g.restore()
   }
 }

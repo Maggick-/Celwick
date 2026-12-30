@@ -12,6 +12,7 @@ import {
 import { solveLimb, pinAt, wrapAngle } from './limb.js'
 
 import { templatePalette, importPalette } from './finish.js'
+import { scaleParticles } from './particles.js'
 export const uid = () => crypto.randomUUID()
 const identity = [1, 0, 0, 1, 0, 0]
 const check = (ok, msg = 'Invalid rig data.') => {
@@ -44,6 +45,100 @@ function lineage(p, i) {
     check(i >= 0, 'The parent layer is missing.')
   }
   return chain
+}
+
+// Only accept acyclic dependencies, including prop attachments on frames
+// outside the current play range. Retiming can then never introduce a cycle.
+function dependsOn(p, index, target, visited = new Set()) {
+  if (index < 0 || visited.has(index)) return false
+  if (index === target) return true
+  visited.add(index)
+  const r = p.layers[index]
+  const dependencies = new Set([r.parent, ...(r.chain?.contacts || []).map(c => c.prop)])
+  for (const id of dependencies) {
+    if (
+      id &&
+      dependsOn(
+        p,
+        p.layers.findIndex(layer => layer.id === id),
+        target,
+        visited
+      )
+    )
+      return true
+  }
+  return false
+}
+export const canParent = (p, index, candidate) => !dependsOn(p, candidate, index)
+export const activeContact = (row, frame) =>
+  row.chain?.contacts?.find(c => c.first <= frame && frame <= c.last)
+export function targetAt(p, row, frame, active, cache = new Map()) {
+  const base = pinAt(row, frame)
+  const c = activeContact(row, frame)
+  if (!c) return base
+  const target = [c.x, c.y]
+  const [x, y] = c.prop
+    ? transformPoint(
+        matrix(
+          p,
+          p.layers.findIndex(r => r.id === c.prop),
+          frame,
+          active,
+          false,
+          cache
+        ),
+        target
+      )
+    : target
+  return { ...base, pole: base?.pole ?? c.pole, enabled: true, x, y }
+}
+
+function validateContacts(p) {
+  p.layers.forEach(row => {
+    if (!row.chain) return
+    const { limits, contacts } = row.chain
+    if (limits !== undefined) {
+      check(
+        Number.isFinite(limits?.min) &&
+          Number.isFinite(limits?.max) &&
+          limits.min >= 0 &&
+          limits.max <= 180 &&
+          limits.min <= limits.max,
+        'Invalid joint limits.'
+      )
+    }
+    if (contacts === undefined) return
+    check(Array.isArray(contacts) && contacts.length <= p.length, 'Invalid contact list.')
+    let prev = 0
+    for (const c of contacts) {
+      check(
+        Number.isInteger(c?.first) &&
+          Number.isInteger(c.last) &&
+          c.first > prev &&
+          c.first <= c.last &&
+          c.last <= p.length &&
+          coordinate(c.x) &&
+          coordinate(c.y) &&
+          [1, -1].includes(c.pole),
+        'Invalid contact interval.'
+      )
+      prev = c.last
+      if (c.prop !== undefined)
+        check(validId(c.prop) && p.layers.some(r => r.id === c.prop), 'Missing contact prop.')
+    }
+  })
+  for (const [i, row] of p.layers.entries()) {
+    for (const id of new Set((row.chain?.contacts || []).map(c => c.prop).filter(Boolean))) {
+      check(
+        canParent(
+          p,
+          i,
+          p.layers.findIndex(r => r.id === id)
+        ),
+        'A contact cannot depend on its own chain.'
+      )
+    }
+  }
 }
 
 // Run on parsed data after ordinary cel, point and embedded media checks.
@@ -88,6 +183,7 @@ export function validateRigs(p) {
     }
   }
   p.layers.forEach((_, i) => lineage(p, i))
+  validateContacts(p)
   const joints = new Set()
   for (const row of p.layers) {
     if (row.isGroup !== undefined) check(typeof row.isGroup === 'boolean')
@@ -151,7 +247,13 @@ export function limbPose(p, row, frame, parent, upper, pin, read = r => poseAt(r
   const m2 = multiply(m1, localMatrix(p, lower, elbow))
   const end = read(tip)
   const m3 = multiply(m2, localMatrix(p, tip, end))
-  const delta = solveLimb(pivotPoint(p, row, m1), pivotPoint(p, lower, m2), pivotPoint(p, tip, m3), pin)
+  const delta = solveLimb(
+    pivotPoint(p, row, m1),
+    pivotPoint(p, lower, m2),
+    pivotPoint(p, tip, m3),
+    pin,
+    row.chain.limits
+  )
   if (!delta) return null
   const endAngle = (Math.atan2(m3[1], m3[0]) * 180) / Math.PI + delta.upper + delta.lower
   return {
@@ -162,7 +264,8 @@ export function limbPose(p, row, frame, parent, upper, pin, read = r => poseAt(r
   }
 }
 
-function matrix(p, index, frame, active, parentOnly) {
+function matrix(p, index, frame, active, parentOnly, cache = new Map()) {
+  if (!parentOnly && cache.has(index)) return cache.get(index)
   const path = lineage(p, index)
   let result = identity
   let lowerId, tipId, solved
@@ -175,7 +278,7 @@ function matrix(p, index, frame, active, parentOnly) {
     const i = path[n],
       row = p.layers[i]
     let pose = row.id === lowerId ? solved.lower : row.id === tipId ? solved.tip : read(row)
-    const pin = pinAt(row, frame)
+    const pin = targetAt(p, row, frame, active, cache)
     if (pin?.enabled) {
       solved = limbPose(p, row, frame, result, pose, pin, read)
       lowerId = solved && row.chain.lower
@@ -184,11 +287,11 @@ function matrix(p, index, frame, active, parentOnly) {
     }
     result = multiply(result, localMatrix(p, row, pose))
   }
+  if (!parentOnly) cache.set(index, result)
   return result
 }
 export const worldMatrix = (p, index, frame, active) => matrix(p, index, frame, active, false)
 export const parentMatrix = (p, index, frame, active) => matrix(p, index, frame, active, true)
-export const canParent = (p, index, candidate) => !lineage(p, candidate).includes(index)
 
 export const isPart = (p, id) => p.layers.some(r => r.chain && [r.chain.lower, r.chain.tip].includes(id))
 export const inBranch = (p, index, root) => lineage(p, index).includes(root)
@@ -278,7 +381,15 @@ export function movePivot(p, index, pivot, frame = 1) {
 export function removeLayer(p, index, frame = 1) {
   const removed = p.layers[index]
   writable(removed)
+  check(
+    !p.fxStacks?.some(s => s.matte === removed.id),
+    'Change the lighting matte before removing this layer.'
+  )
   check(!removed.chain && !isPart(p, removed.id), 'Bake the IK chain before deleting this joint.')
+  check(
+    !p.layers.some(r => r.chain?.contacts?.some(c => c.prop === removed.id)),
+    'Clear contact ranges or bake the limb before deleting a tracked prop.'
+  )
   check(p.layers.length > 1, 'The last layer cannot be removed.')
   let next = p
   p.layers.forEach((row, i) => {
@@ -399,7 +510,21 @@ function literalColors(cel, palette) {
 }
 
 function remapControls(row, ids, k = 1, dx = 0, dy = 0) {
-  if (row.chain) row.chain = { lower: ids.get(row.chain.lower), tip: ids.get(row.chain.tip) }
+  if (row.onion?.shift && k !== 1) {
+    // Offsets are displacement vectors. Scale them without the centering translation.
+    const shift = row.onion.shift.map(v => Math.max(-5000, Math.min(5000, Math.round(k * v))))
+    row.onion = { ...row.onion, shift }
+  }
+  if (row.chain) {
+    row.chain = { ...row.chain, lower: ids.get(row.chain.lower), tip: ids.get(row.chain.tip) }
+    if (row.chain.contacts)
+      row.chain.contacts = row.chain.contacts.map(c => ({
+        ...c,
+        ...(c.prop ? { prop: ids.get(c.prop) } : {}),
+        x: k * c.x + dx,
+        y: k * c.y + dy
+      }))
+  }
   if (row.poseBook)
     row.poseBook = row.poseBook.map(item => ({
       ...item,
@@ -429,7 +554,16 @@ export function exportRig(p, index, frame = 1) {
   const base = reparent(free, index, null, frame).layers[index]
   const ids = new Map(selected.map(row => [row.id, uid()]))
   temp.rigVersion = 1
-  if (p.fxStacks) temp.fxStacks = p.fxStacks.filter(s => selected.some(r => r.fxStack === s.id))
+  if (p.fxStacks)
+    temp.fxStacks = p.fxStacks
+      .filter(s => selected.some(r => r.fxStack === s.id))
+      .map(s => {
+        check(
+          !s.matte || ids.has(s.matte),
+          'Include the lighting matte in the rig or disconnect it before export.'
+        )
+        return s.matte ? { ...s, matte: ids.get(s.matte) } : s
+      })
   const variants = templatePalette(p, selected)
   if (variants) Object.assign(temp, variants)
   temp.rigRoot = ids.get(root.id)
@@ -437,6 +571,20 @@ export function exportRig(p, index, frame = 1) {
     const row = source === root ? { ...base, locked: root.locked } : source
     const result = remap(row, ids.get(row.id), c => (variants ? c : literalColors(c, p.palette)))
     result.parent = ids.get(row.parent) ?? null
+    // When an external prop lies outside the exported branch, preserve its
+    // sampled targets as world pins. Never carry unresolved layer IDs.
+    if (row.chain?.contacts)
+      result.chain = {
+        ...row.chain,
+        contacts: row.chain.contacts.flatMap(c => {
+          if (!c.prop || ids.has(c.prop)) return [c]
+          return Array.from({ length: c.last - c.first + 1 }, (_, j) => {
+            const f = c.first + j
+            const { x, y, pole } = targetAt(p, source, f)
+            return { first: f, last: f, x, y, pole }
+          })
+        })
+      }
     remapControls(result, ids)
     result.mask = ids.get(row.mask) ?? null
     if (!result.mask) result.invert = false
@@ -483,6 +631,8 @@ export function importRig(p, text, at = 0) {
           ...cel.strip,
           middleX: cel.strip.middleX * k,
           middleY: cel.strip.middleY * k,
+          ...(cel.strip.curlX !== undefined && { curlX: cel.strip.curlX * k }),
+          ...(cel.strip.curlY !== undefined && { curlY: cel.strip.curlY * k }),
           tipX: cel.strip.tipX * k,
           tipY: cel.strip.tipY * k
         }
@@ -502,6 +652,7 @@ export function importRig(p, text, at = 0) {
     row.mask = ids.get(source.mask) ?? null
     if (fit) {
       if (row.pivot) row.pivot = { x: k * row.pivot.x + dx, y: k * row.pivot.y + dy }
+      if (row.particles) row.particles = scaleParticles(row.particles, k, dx, dy)
       row.keys = Object.fromEntries(
         Object.entries(row.keys).map(([f, key]) => {
           return [f, scaleKey(key, k, dx, dy)]
@@ -517,7 +668,7 @@ export function importRig(p, text, at = 0) {
     const map = new Map(tpl.fxStacks.map(s => [s.id, uid()]))
     project.fxStacks = [
       ...(project.fxStacks || []),
-      ...tpl.fxStacks.map(s => ({ ...s, id: map.get(s.id) }))
+      ...tpl.fxStacks.map(s => ({ ...s, id: map.get(s.id), ...(s.matte && { matte: ids.get(s.matte) }) }))
     ]
     for (const row of added) if (row.fxStack) row.fxStack = map.get(row.fxStack)
   }

@@ -44,6 +44,66 @@
 #ikJoints {
   overflow-wrap: anywhere;
 }
+#onionEditor {
+  width: min(315px, 33vw);
+  margin: auto 12px auto auto;
+  padding: 13px 16px 17px;
+}
+#onionEditor::backdrop {
+  background: #0001;
+}
+#onionEditor details {
+  padding: 10px 0 0;
+}
+#onionEditor summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+#onionEditor .actions {
+  margin-top: 12px;
+}
+#onionEditor p {
+  overflow-wrap: anywhere;
+}
+#oTag {
+  margin-top: 8px;
+  width: 100%;
+}
+#oSummary {
+  color: var(--gold);
+}
+#characterPanel #contactPanel,
+#characterPanel #limitPanel {
+  background: var(--well);
+  border-radius: 6px;
+  border: 0;
+}
+#characterPanel #contactPanel summary,
+#characterPanel #limitPanel summary {
+  padding: 7px;
+  font-weight: 500;
+}
+#characterPanel #contactPanel section,
+#characterPanel #limitPanel section {
+  padding: 8px;
+}
+#characterPanel #ikAnchor,
+#characterPanel #ikLimit {
+  max-width: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ikRanges {
+  max-height: 108px;
+  overflow: auto;
+}
+#ikRanges button {
+  width: 100%;
+  justify-content: start;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #motion .pathControl {
   display: flex;
   align-items: center;

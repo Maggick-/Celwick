@@ -2,7 +2,22 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
+const { setTimeout: delay } = require('node:timers/promises')
 const maxZip = 0xffffffff - 1
+
+// Readers on Windows can briefly lock a file against replacement. Retry only
+// the atomic rename, never unlink or truncate the existing destination.
+async function publishFile(temp, file, fileSystem = fs, platform = process.platform) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fileSystem.rename(temp, file)
+    } catch (error) {
+      if (platform !== 'win32' || attempt >= 6 || !['EBUSY', 'EACCES', 'EPERM'].includes(error.code))
+        throw error
+      await delay(15 * 2 ** attempt)
+    }
+  }
+}
 
 async function begin(file, fileSystem = fs) {
   const dir = path.dirname(file)
@@ -54,7 +69,7 @@ async function begin(file, fileSystem = fs) {
         } finally {
           await handle.close()
         }
-        await fileSystem.rename(tmp, file)
+        await publishFile(tmp, file, fileSystem)
       } catch (error) {
         await fileSystem.unlink(tmp).catch(() => {})
         throw error
@@ -62,4 +77,4 @@ async function begin(file, fileSystem = fs) {
     }
   }
 }
-module.exports = { begin }
+module.exports = { begin, publishFile }

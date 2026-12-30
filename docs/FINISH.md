@@ -10,7 +10,7 @@ Open [Silk.json](Silk.json) with **File → Open project**. This original 24-fra
 2. Try **Direction → Right** and **Pinned → 10**. The blue control marks the end of the pinned section. Blue dots stay close to the root and warm dots follow the far control. Drag the gold handles or type middle and tip offsets in drawing pixels. **Rest** returns both to zero.
 3. **Save settings** keeps the setup on the original cel for later. A named drawing shares its setup with its linked exposures. Use Rig → Detach first to keep a separate variation.
 4. To reproduce the picture, keep the supplied offsets, choose six drawings, step 2 and **Return to rest**, then **Bake motion**. The new drawings begin at frames 3, 5, 7, 9, 11 and 13. At frame 7 the far end points down. The seam at the kite stays fixed. Frame 13 is an independent copy of the resting pose.
-5. A bake preserves the source points and adds ordinary editable cels. Undo the entire bake once to revise it. A second bake refuses to overwrite occupied exposures or run past the end of the shot.
+5. A bake preserves the source points and adds ordinary editable cels. Undo the entire bake once to revise it or choose **Revise on copy, hide original**. A normal bake refuses to overwrite occupied exposures or run past the end of the shot.
 
 The strip bends brush strokes, lines, eraser traces and filled paths along one of four axes. Keep hair, cloth or ribbons on their own layer. Rectangles, ellipses, flood fill seeds and raster artwork stay in place. The preview shows local drawing coordinates before camera and layer transforms. Up to 48 cels can be baked in one edit within project size and point limits.
 
@@ -22,7 +22,7 @@ The editor matches positions along each path by distance. One pair moves per ope
 
 ## Clean up and control weight
 
-Select the new wind line with **A → Clean up**. Click a sample in the preview or enter its point number. Set a width as a percentage of brush size, add feathering in neighboring samples and choose **Set width**. **Taper** narrows both ends. **Even** restores full width throughout. A straight line becomes a pressure stroke when you edit its width.
+Select the new wind line with **A → Clean up**. Click a sample in the preview or enter its point number. Set a width as a percentage of brush size, choose feathering in pixels or neighboring points and click **Set width**. **Taper** narrows both ends. **Even** restores full width throughout. A straight line becomes a pressure stroke when you edit its width.
 
 **Simplify** removes nearly collinear samples within a local pixel tolerance while keeping substantial pressure changes. **Smooth** reduces wobble and retains the endpoints. **Reverse** changes the direction of the path. One **Apply edits** commits the whole session. Width controls apply to brush, line and eraser paths. Polygons support geometric cleanup.
 
@@ -40,9 +40,9 @@ Each project holds up to 24 variants linked by swatch ID. Individually chosen co
 
 Run `node --test test/finish.test.js` and `node --test e2e/finish.js` with Google Chrome installed. The latter exercises gap sealing, palette changes, variable widths, a canceled match, a reversed 40 percent match, a six-drawing loop, undo, redo, reload and collision protection.
 
-## Research for a later drawing pass
+## Drawing research carried into 1.3
 
-The following ideas still need prototypes. Use a copy of Silk to compare the results.
+Try landmark pairs, automatic direction for open strokes and distance-based feathering with a copy of Silk. Comparing similar-cost directions side by side remains a proposal. The [Petal guide](ART13.md) covers these controls, painted influence, seeded particles and the next research questions.
 
 | Proposal | Why investigate it | Test before shipping |
 | --- | --- | --- |

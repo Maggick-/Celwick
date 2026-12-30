@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="sequence.css" />
+    <link rel="stylesheet" href="delivery.css" />
     <link rel="stylesheet" href="finish.css" />
     <link rel="stylesheet" href="rig.css" />
     <link rel="stylesheet" href="timing.css" />
@@ -89,7 +90,11 @@
           <button id="fps" data-action="settings" title="Scene duration and frame rate"></button>
           <em></em>
           <button data-action="loop" data-icon="loop" title="Loop playback (L)"></button>
-          <button data-action="onion" data-icon="onion" title="Onion skin (N)"></button>
+          <button
+            data-action="onion"
+            data-icon="onion"
+            title="Onion skin (N) · Right-click for settings"
+          ></button>
           <div class="right">
             <button data-action="blank" data-icon="newcel" title="Blank cel (F7)"></button>
             <button data-action="duplicate" data-icon="duplicate" title="Duplicate drawing (F6)"></button>
@@ -114,6 +119,7 @@
       <section id="effects" hidden>
         <div class="heading"><strong>Compositing</strong></div>
         <button class="secondary" data-action="groupFx" id="fxOpen">Effect groups…</button>
+        <button class="secondary" data-action="light" id="lightOpen">Lighting…</button>
         <label class="field">Blend mode<select id="blend"></select></label>
         <label class="field">Alpha mask<select id="mask"></select></label>
         <label class="check"><input type="checkbox" id="invert" />Invert mask</label>
@@ -234,6 +240,14 @@
               <option value="screen">Screen</option>
             </select></label
           >
+          <label id="trailRange" class="field" hidden
+            >Path range<select id="trailRadius">
+              <option value="0">Full shot</option>
+              <option value="4">±4 frames</option>
+              <option value="8">±8 frames</option>
+              <option value="16">±16 frames</option>
+            </select></label
+          >
           <p id="motionHint"></p>
         </div>
         <div id="panOptions" hidden>
@@ -270,6 +284,7 @@
     <div id="toast" role="status" hidden></div>
     <input type="file" id="openFile" accept=".celwick,.json" hidden />
     <input type="file" id="openImage" accept="image/png,image/jpeg,image/webp" hidden />
+    <input type="file" id="openOra" accept=".ora,image/openraster" hidden />
     <input type="file" id="openAudio" accept=".wav,audio/wav" hidden />
     <input type="file" id="openRig" accept=".json" hidden />
   </body>

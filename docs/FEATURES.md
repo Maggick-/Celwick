@@ -1,6 +1,17 @@
-# Celwick 1.0 candidate feature inventory
+# Celwick 1.3 candidate feature inventory
 
 This inventory covers the controls in the desktop candidate. The [roadmap](../ROADMAP.md) lists the acceptance exercises and next milestones. [Research notes](RESEARCH.md) explain the proposals and their sources.
+
+## New since 1.0
+
+| Milestone | What you can do |
+| --- | --- |
+| 1.1 · Character revision | [Hold a foot or follow a prop over a range, lock the wrist angle, set joint limits, bake contacts and inspect a shorter motion path](POSES11.md). Compare adjacent frames, drawings or tagged poses. Offset earlier and later references independently. |
+| 1.1 · Shot review | [Choose thumbnails, give each cut a review status, keep decision history, find pending shots and print a multipage PDF](BOARD12.md). Trims and changes to a shared source reopen affected approvals. |
+| 1.2 · Editorial | [Import or export straight cuts on one video track in OpenTimelineIO](BOARD12.md#send-a-timeline). Write WebM proxies separately or as an OTIOZ bundle. Relink the returned timeline to editable projects. |
+| 1.2 · Paint and delivery | [Read layered OpenRaster paintings, revise a single drawing, prioritize shots and resume PNG batches](STUDIO13.md). The queue verifies previously rendered frames and writes the selected shots in editorial order. |
+| 1.3 · Drawing | [Pair landmarks, feather width by distance, paint a pinned cloth strip, adjust curl and rebake on a copy](ART13.md). **View → Drawing guide settings…** sets action and title margins, thirds, opacity and two-point perspective. **U** snaps lines, **Shift** releases them. |
+| 1.3 · Effects | [Bake dust, petals, snow or your own stamp into editable drawings](ART13.md#change-the-breeze). [Connect lighting nodes, supply a matte, compare the result and save a reusable preset](STUDIO13.md#light-a-character). Try **File → Open Petal**. |
 
 ## Choose a workflow
 
@@ -57,6 +68,6 @@ Each layer has a drawing track of holds and a separate motion track of poses. La
 | --- | --- |
 | Import sound | **Audio** imports a mono or stereo uncompressed PCM or float WAV into an embedded 48 kHz lane. Choose **+ WAV** to add a second. Importing again replaces the selected lane in one undoable edit. The waveform follows the frame ruler. Scrub gives short audio cues when seeking. |
 | Sync | Shift-click the waveform to add or remove a marker, or use the marker controls. Navigate between markers, nudge by frames or enter a signed sample offset. A positive offset delays playback. Mute, remove and undo are supported. Playback follows the audio clock when sound is active. Map CSV, JSON or Rhubarb timing to drawings with **Cues…**. **Pin** protects a hold from imports. |
-| Save | **Ctrl/⌘ S** writes a version 3 `.celwick` project. Version 1 and 2 files migrate on open. Save a new copy to keep the old format. Repeated PNGs share one media entry. The last local draft can recover after an interruption. Save separate project files for all shots you want to retain. |
+| Save | **Ctrl/⌘ S** writes a version 4 `.celwick` project. Version 1, 2 and 3 files migrate on open. Save a new copy to keep the old format. Repeated PNGs share one media entry. The last local draft can recover after an interruption. Save separate project files for all shots you want to retain. |
 | Deliver | PNG exports the current frame. OpenRaster exports it with raster layers. ZIP contains the full numbered PNG sequence. Both preserve transparency. WebM exports the entire shot on white with optional Opus audio and VP9 or VP8 video. The encoder must be available. Export supports cancellation. |
 | Limits | 1–480 frames, 1–60 fps, 48 layers, 64–2,560 pixels per canvas side. Full-size backgrounds can be up to 8,192 pixels per side and 16 megapixels total. Allow up to 48 megapixels of imported images, 24 MiB decoded PCM per lane and 32 MiB per project. Desktop PNG ZIP supports just under 4 GiB. Other exports support 128 MiB. Media encoding and other data count toward the project limit. |

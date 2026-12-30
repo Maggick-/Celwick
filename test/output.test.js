@@ -3,8 +3,48 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, writeFile, readdir, stat, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { begin } from '../desktop/output.cjs'
+import { begin, publishFile } from '../desktop/output.cjs'
+import * as fs from 'node:fs/promises'
 import { writeZip } from '../src/export.js'
+
+test('a brief Windows lock can clear before an atomic replacement', async () => {
+  const calls = []
+  await publishFile(
+    'temporary',
+    'existing',
+    {
+      async rename(...paths) {
+        calls.push(paths)
+        if (calls.length === 1) throw Object.assign(Error('locked'), { code: 'EPERM' })
+      }
+    },
+    'win32'
+  )
+  assert.deepEqual(calls, [
+    ['temporary', 'existing'],
+    ['temporary', 'existing']
+  ])
+})
+
+test('persistent replacement failure preserves the original and cleans up the temporary archive', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'celwick-locked-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const target = join(root, 'original.zip')
+  await writeFile(target, 'previous')
+  let attempts = 0
+  const write = await begin(target, {
+    ...fs,
+    async rename() {
+      attempts++
+      throw Object.assign(Error('locked'), { code: 'EBUSY' })
+    }
+  })
+  await write.append(new Uint8Array([1]))
+  await assert.rejects(write.commit(), /locked/)
+  assert.equal(attempts, process.platform === 'win32' ? 7 : 1)
+  assert.equal(await readFile(target, 'utf8'), 'previous')
+  assert.deepEqual(await readdir(root), ['original.zip'])
+})
 
 test('cancelling a real archive after 132 MiB leaves the existing target and no temporary file', async t => {
   const root = await mkdtemp(join(tmpdir(), 'celwick-archive-'))

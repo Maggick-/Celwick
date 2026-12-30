@@ -17,18 +17,22 @@ import { deliver } from './export.js'
 import { windowDemo } from './window.js'
 import { ravineDemo } from './ravine.js'
 import { icon } from './icons.js'
+import { reviewDialog, reviseField, states, freshReview } from './review.js'
+import { editorialDialog } from './editorial.js'
+import { contactSheet } from './contact.js'
+import { queueDialog } from './queue.js'
 
 function screens(seq) {
   const temp = document.createElement('canvas')
   const ctx = temp.getContext('2d')
-  return (target, n) => {
+  return (target, n, poster) => {
     const { span, frame } = position(seq, n)
     const p = span.project
     if (temp.width !== p.width || temp.height !== p.height) {
       temp.width = p.width
       temp.height = p.height
     }
-    paint(ctx, p, frame)
+    paint(ctx, p, poster ?? frame)
     const { width: w, height: h } = target.canvas
     const k = Math.min(w / p.width, h / p.height)
     target.clearRect(0, 0, w, h)
@@ -42,27 +46,31 @@ const markup = `
  <span id="cutStats"></span>
  <div class="right">
  <button id="boardLoad">Open…</button><button id="boardSave">Save as…</button>
+ <button id="boardOtio" title="Exchange a timeline and export proxies">OTIO…</button><button id="boardPDF" class="secondary">Contact PDF</button>
  <button id="boardClose" aria-label="Close sequence"></button></div>
 </div>
 <div class="cutView">
  <div class="cutScreen"><canvas id="cutStage"></canvas></div>
  <section id="cutDetail">
    <small id="cutLabel"></small><h2 id="cutName"></h2><p id="cutSource"></p>
+   <button id="cutReview" title="Review this shot and inspect revision history"></button>
    <div class="pair"><label class="field">In<input type="number" id="cutIn" min="1"></label><label class="field">Out<input type="number" id="cutOut" min="1"></label></div>
-   <label class="field">Shot notes<textarea maxlength="500" rows="3" id="cutNote" placeholder="Action, dialogue or timing…"></textarea></label>
+   <label class="field">Shot notes<textarea maxlength="500" rows="2" id="cutNote" placeholder="Action, dialogue or timing…"></textarea></label>
    <div class="fxLine"><button id="cutEdit" class="secondary">Edit shot</button><button id="cutLink" title="Replace every cut using this source">Relink…</button></div>
    <button id="cutUpdate" title="Replace this source everywhere in the sequence">Update from current scene</button>
  </section>
 </div>
 <div class="cutTransport">
  <button id="cutPlay" aria-label="Play sequence"></button><strong id="cutClock"></strong><input type="range" min="1" aria-label="Sequence frame" id="cutScrub">
+ <button id="cutPoster" title="Use this frame on the cut card and printed contact sheet">Set thumbnail</button>
+ <button id="cutPending" title="Jump to the next cut awaiting approval"></button>
  <label><input type="checkbox" id="cutSound" checked>Sound</label>
 </div>
 <div id="cutStrip" aria-label="Cuts"></div>
 <div class="cutControls">
  <button id="cutAdd" class="secondary">+ Current scene</button><button id="cutImport">+ Project…</button>
  <button id="cutCopy">Duplicate</button><button id="cutLeft" aria-label="Earlier">←</button><button id="cutRight" aria-label="Later">→</button><button id="cutRemove">Remove</button><button id="cutUndo">Undo</button>
- <div class="right"><button id="cutExample">Try example</button><button id="cutBatch" class="secondary">Batch PNG</button><button id="cutWeb" class="primary">Review WebM</button></div>
+ <div class="right"><button id="cutExample">Try example</button><button id="cutQueue">Queue…</button><button id="cutBatch" class="secondary">Batch PNG</button><button id="cutWeb" class="primary">Review WebM</button></div>
 </div>
 <div id="cutMessage" role="status"></div>
 <input hidden type="file" accept=".celwick,.json" id="cutFile">
@@ -120,6 +128,9 @@ export async function showBoard(active, edit, dirty) {
       'cutRemove',
       'cutPlay',
       'cutScrub',
+      'cutPoster',
+      'cutQueue',
+      'boardPDF',
       'cutBatch',
       'cutWeb'
     ])
@@ -139,6 +150,9 @@ export async function showBoard(active, edit, dirty) {
     el('cutIn').value = span.first
     el('cutOut').value = span.last
     el('cutNote').value = span.note
+    el('cutReview').dataset.state = span.review.state
+    el('cutReview').textContent = 'r' + span.review.number + ' · ' + states[span.review.state]
+    el('cutReview').title = span.review.comment || 'Set approval, write a review or see previous revisions'
   }
   function show(n) {
     current = n
@@ -167,6 +181,13 @@ export async function showBoard(active, edit, dirty) {
     stage.width = seq.width
     stage.height = seq.height
     el('cutScrub').max = Math.max(1, seq.length)
+    const pending = seq.spans.filter(s => s.review.state !== 'approved').length
+    el('cutPending').disabled = !pending
+    el('cutPending').textContent = pending
+      ? pending + ' pending →'
+      : seq.length
+        ? 'All approved'
+        : 'No cuts'
     strip.replaceChildren()
     seq.spans.forEach((s, index) => {
       const card = document.createElement('button')
@@ -174,7 +195,11 @@ export async function showBoard(active, edit, dirty) {
       card.title = s.note || s.project.name
       card.querySelector('span').textContent = String(index + 1).padStart(2, '0') + '   ' + s.project.name
       card.lastChild.textContent = s.end - s.start + 1 + 'f'
-      draw(card.firstChild.getContext('2d'), s.start)
+      const tag = document.createElement('b')
+      tag.dataset.state = s.review.state
+      tag.textContent = 'r' + s.review.number + ' · ' + states[s.review.state]
+      card.append(tag)
+      draw(card.firstChild.getContext('2d'), s.start, s.poster)
       card.onclick = () => {
         stop()
         show(s.start)
@@ -222,12 +247,38 @@ export async function showBoard(active, edit, dirty) {
     }
   }
   function patch(field, value) {
-    const cuts = board.cuts.map((c, i) => (i === selected ? { ...c, [field]: value } : c))
+    const cuts = board.cuts.map((c, i) => (i === selected ? reviseField(c, field, value) : c))
     change({ ...board, cuts })
   }
   el('cutIn').onchange = e => patch('first', +e.target.value)
   el('cutOut').onchange = e => patch('last', +e.target.value)
   el('cutNote').onchange = e => patch('note', e.target.value)
+  for (const id of ['cutNote', 'cutIn', 'cutOut', 'boardTitle']) el(id).onfocus = stop
+  el('cutReview').onclick = () => {
+    stop()
+    const i = selected
+    reviewDialog(board.cuts[i], seq.spans[i].project.name, updated => {
+      change({ ...board, cuts: board.cuts.map((c, k) => (k === i ? updated : c)) }, i)
+    })
+  }
+  el('cutPending').onclick = () => {
+    stop()
+    for (let step = 1; step <= seq.spans.length; step++) {
+      const s = seq.spans[(selected + step) % seq.spans.length]
+      if (s.review.state !== 'approved') return show(s.start)
+    }
+  }
+  el('cutPoster').onclick = () => {
+    stop()
+    const n = current
+    const { frame } = position(seq, n)
+    patch('poster', frame)
+    show(n)
+  }
+  el('boardOtio').onclick = () => {
+    stop()
+    editorialDialog(board, replace)
+  }
   el('boardTitle').onchange = e => change({ ...board, name: e.target.value.trim() || board.name })
   el('cutScrub').oninput = e => {
     stop()
@@ -247,7 +298,7 @@ export async function showBoard(active, edit, dirty) {
   el('cutRight').onclick = () => reorder(1)
   el('cutCopy').onclick = () => {
     const cuts = [...board.cuts]
-    cuts.splice(selected + 1, 0, { ...cuts[selected] })
+    cuts.splice(selected + 1, 0, { ...cuts[selected], review: freshReview() })
     change({ ...board, cuts }, selected + 1)
   }
   el('cutRemove').onclick = () => {
@@ -374,11 +425,23 @@ export async function showBoard(active, edit, dirty) {
     stop()
     job = new AbortController()
     el('cutWait').hidden = false
+    el('cutWait').querySelector('h2').textContent =
+      format === 'pdf' ? 'Making contact sheet' : 'Rendering sequence'
     const cancel = el('cutWait').querySelector('button')
     cancel.onclick = () => job?.abort()
     for (const item of dlg.children) if (item !== el('cutWait')) item.inert = true
     cancel.focus()
     try {
+      if (format === 'pdf') {
+        const file = await contactSheet(
+          seq,
+          draw,
+          job.signal,
+          v => (el('cutWait').querySelector('progress').value = v)
+        )
+        status((await saveFile(file)) ? 'Saved ' + file.name : 'Export cancelled.')
+        return
+      }
       const project = { ...seq }
       if (format === 'webm' && el('cutSound').checked) project.audio = reviewAudio(soundtrack(seq))
       const file = await deliver(
@@ -410,7 +473,14 @@ export async function showBoard(active, edit, dirty) {
       for (const item of dlg.children) item.inert = false
     }
   }
+  const queue = el('cutQueue')
+  if (queue)
+    queue.onclick = () => {
+      stop()
+      queueDialog(board, seq, draw).catch(report)
+    }
   el('cutBatch').onclick = () => render('zip')
+  el('boardPDF').onclick = () => render('pdf')
   el('cutWeb').onclick = () => render('webm')
   dlg.oncancel = e => {
     if (job) {

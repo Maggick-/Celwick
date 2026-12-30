@@ -111,7 +111,8 @@ test(
     await tool('palette')
     await page.fill('#dialog [name=shade]', '#362141')
     await click('#dialog .primary')
-    assert.deepEqual(await pixel(180, 180), [54, 33, 65, 255])
+    // The project is committed by the native dialog close event on the next turn.
+    await expect.poll(() => pixel(180, 180)).toEqual([54, 33, 65, 255])
     await click('#palettes')
     await click('#useVariant')
     assert.deepEqual(await pixel(180, 180), [221, 85, 68, 255])

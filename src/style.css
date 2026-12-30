@@ -344,28 +344,41 @@ button[data-action='play'] {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(
-      transparent 33.2%,
-      #fff8 33.2% 33.4%,
-      transparent 33.4% 66.6%,
-      #fff8 66.6% 66.8%,
-      transparent 66.8%
-    ),
-    linear-gradient(
-      90deg,
-      transparent 33.25%,
-      #fff8 33.25% 33.4%,
-      transparent 33.4% 66.6%,
-      #fff8 66.6% 66.75%,
-      transparent 66.75%
-    );
 }
-#guides:after {
-  content: '';
+#guidePrefs {
+  width: min(640px, 90vw);
+}
+#guidePrefs .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#guidePrefs input[type='checkbox'] {
+  height: 16px !important;
+}
+#guideExample {
+  display: grid;
+  background: #18191d;
+  place-items: center;
+}
+#guideExample canvas,
+#guideExample div {
+  grid-area: 1/1;
+}
+#guideExample canvas {
+  max-width: 100%;
+  max-height: 32vh;
+}
+#guideExample div {
+  width: 100%;
+  height: 100%;
   position: absolute;
-  inset: 5%;
-  border: 1px dashed #fff9;
+  inset: 0;
+  pointer-events: none;
+}
+#guideExample {
+  position: relative;
+  max-width: max-content;
+  margin: auto;
 }
 #cursor {
   position: absolute;

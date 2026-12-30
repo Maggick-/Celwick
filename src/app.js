@@ -28,9 +28,14 @@ import {
 } from './rig.js'
 import { rigPanel } from './rig-ui.js'
 import { cableDemo } from './cable.js'
+import { onionPanel } from './onion.js'
 import { ravineDemo } from './ravine.js'
+import { petalDemo } from './petal.js'
 import { finishPanel } from './finish-ui.js'
 import { effectEditor } from './effects.js'
+import { editLight } from './light-ui.js'
+import { importOra } from './ora-reader.js'
+import { alignLine, getGuides, guideDialog, guideOverlay } from './guides.js'
 import { syncDemo } from './calibration.js'
 import { windowDemo } from './window.js'
 import { audioTrack, importWav } from './audio.js'
@@ -80,6 +85,7 @@ const menus = {
     ['save', 'Save project…', 'Ctrl S'],
     ['image', 'Import image…'],
     ['backdrop', 'Full-size background…'],
+    ['ora', 'Import OpenRaster…'],
     ['audio', 'Import WAV…'],
     null,
     ['settings', 'Scene settings…'],
@@ -88,6 +94,7 @@ const menus = {
     ['demo', 'Open Windward example'],
     ['expression', 'Open Sidelong Glance rig'],
     ['cable', 'Open Cable Car · IK'],
+    ['petal', 'Open Petal'],
     ['ravine', 'Open Across the Ravine']
   ],
   Edit: [
@@ -108,7 +115,9 @@ const menus = {
     null,
     ['camera', 'Animate camera', 'C'],
     ['guides', 'Composition guides', 'G'],
+    ['guidePrefs', 'Drawing guide settings…'],
     ['onion', 'Onion skin', 'N'],
+    ['onionOptions', 'Onion skin settings…'],
     ['loop', 'Loop playback', 'L']
   ],
   Help: [
@@ -139,7 +148,10 @@ let tool = 'brush',
   loop = true,
   playing = false,
   onion = false,
+  onionPreview,
   guides = false
+let guideOptions = getGuides()
+guideOverlay($('guides'), guideOptions)
 let plane = 'ink',
   swatch = project.palette[0].id,
   selection = -1,
@@ -199,6 +211,8 @@ function effectUI() {
   const r = row()
   $('fxOpen').textContent = project.fxStacks?.find(s => s.id === r.fxStack)?.name || 'Effect groups…'
   $('fxOpen').disabled = r.locked
+  $('lightOpen').disabled = r.locked
+  $('lightOpen').classList.toggle('active', !!project.fxStacks?.find(s => s.id === r.fxStack)?.graph)
   $('mask').replaceChildren(new Option('None', ''))
   for (const item of project.layers) if (item !== r) $('mask').add(new Option(item.name, item.id))
   $('mask').value = r.mask || ''
@@ -528,6 +542,7 @@ function motionUI() {
   $('ease').disabled = locked
   $('curve').hidden = timing?.ease !== 'curve'
   $('pathMode').hidden = cam || !$('showPath').checked
+  $('trailRange').hidden = !$('showPath').checked
   if (!$('curve').hidden && !playing) drawCurve(timing.curve || defaultCurve)
   $('arcField').hidden = (pose.channels?.y ?? pose).ease === 'hold'
   $('motionTitle').textContent = cam ? 'Camera' : 'Transform'
@@ -554,7 +569,8 @@ function paintCanvas() {
   const edit = gesture?.edit
   paint(ctx, project, frame, {
     index,
-    onion: onion && !playing,
+    onion: (onion || !!onionPreview) && !playing,
+    onionPreview,
     ink: gesture?.ink,
     edit,
     pose: camera ? null : gesture?.pose,
@@ -562,7 +578,16 @@ function paintCanvas() {
   })
   if (!playing && !$('rigPanel').hidden) rigs.draw(ctx, zoom)
   if (!playing && !$('inspector').hidden && (camera || tool === 'move') && $('showPath').checked)
-    motionPath(ctx, project, index, frame, zoom, camera, $('pathSpace').value === 'screen')
+    motionPath(
+      ctx,
+      project,
+      index,
+      frame,
+      zoom,
+      camera,
+      $('pathSpace').value === 'screen',
+      +$('trailRadius').value
+    )
   if (tool === 'points' && !playing)
     strokeOverlay(
       ctx,
@@ -813,6 +838,9 @@ viewport.onpointermove = e => {
           last = points.at(-1)
         if (Math.hypot(pt[0] - last[0], pt[1] - last[1]) >= 0.55) points.push(pt)
       }
+    } else if (kind === 'line' && guides && guideOptions.perspective && guideOptions.snap && !e.shiftKey) {
+      const end = alignLine([gesture.x, gesture.y], point(e), project, guideOptions)
+      points[1] = [...transformPoint(inverse(displayMatrix(project, index, frame)), end), 1]
     } else points[1] = penPoint(e)
   }
   paintCanvas()
@@ -853,6 +881,11 @@ $('showPath').onchange = () => {
   paintCanvas()
 }
 $('pathSpace').onchange = paintCanvas
+$('trailRadius').onchange = paintCanvas
+document.querySelector('#timeBar [data-action=onion]').oncontextmenu = e => {
+  e.preventDefault()
+  action('onionOptions')
+}
 $('bend').onchange = e => updatePose({ bend: clamp(+e.target.value, -5000, 5000) })
 $('frame').onchange = e => {
   stop()
@@ -935,7 +968,7 @@ async function importLayer(file) {
   if (before !== project) throw Error('The scene changed. Import the image again.')
   insert(r)
 }
-for (const id of ['openFile', 'openImage', 'openAudio']) {
+for (const id of ['openFile', 'openImage', 'openAudio', 'openOra']) {
   $(id).onchange = async e => {
     const file = e.target.files[0]
     e.target.value = ''
@@ -957,6 +990,17 @@ for (const id of ['openFile', 'openImage', 'openAudio']) {
         const p = { ...project, [target]: audio }
         serialize(p)
         commit(p)
+      } else if (id === 'openOra') {
+        const original = project,
+          at = index,
+          n = frame
+        const result = await importOra(file, project, index, frame, dirty())
+        if (!result) return
+        if (original !== project) throw Error('The shot changed. Import the artwork again.')
+        if (result.fresh) {
+          replaceScene(result.project, 0, 1, true)
+          scheduleDraft()
+        } else commit(result.project, at, n)
       } else if (id === 'openImage') await importLayer(file)
       else {
         if (file.size > projectLimit) throw Error('Choose a project up to 32 MiB.')
@@ -976,9 +1020,18 @@ async function action(key) {
   const layers = [...project.layers]
   try {
     if (
-      ['demo', 'new', 'recovery', 'open', 'expression', 'cable', 'ravine', 'sync', 'window'].includes(
-        key
-      ) &&
+      [
+        'demo',
+        'new',
+        'recovery',
+        'open',
+        'expression',
+        'cable',
+        'petal',
+        'ravine',
+        'sync',
+        'window'
+      ].includes(key) &&
       dirty() &&
       !(await confirmChange(
         'Save a copy first if you want to keep these edits. Continue without saving?',
@@ -1007,6 +1060,12 @@ async function action(key) {
         resetCache()
         replaceScene(expressionDemo(), 1)
         panel('rigPanel')
+        scheduleDraft()
+        break
+      case 'petal':
+        resetCache()
+        replaceScene(petalDemo(), 0)
+        panel('effects')
         scheduleDraft()
         break
       case 'ravine':
@@ -1047,6 +1106,9 @@ async function action(key) {
       case 'groupFx':
         if (editable(false)) effectEditor(project, index, commit)
         break
+      case 'light':
+        if (editable(false)) editLight(project, index, frame, commit)
+        break
       case 'sequence':
         await showBoard(
           project,
@@ -1061,6 +1123,9 @@ async function action(key) {
       case 'backdrop':
         oversize = key === 'backdrop'
         $('openImage').click()
+        break
+      case 'ora':
+        $('openOra').click()
         break
       case 'audio':
         $('openAudio').click()
@@ -1121,6 +1186,31 @@ async function action(key) {
         onion = !onion
         active('onion', onion)
         paintCanvas()
+        break
+      case 'onionOptions':
+        onionPanel(
+          row(),
+          frame,
+          project.length,
+          options => {
+            onionPreview = options ?? undefined
+            paintCanvas()
+          },
+          options => {
+            onionPreview = undefined
+            onion = true
+            change(r => (r.onion = options))
+          }
+        )
+        break
+      case 'guidePrefs':
+        guideDialog(guideOptions, canvas, options => {
+          guideOptions = options
+          guideOverlay($('guides'), options)
+          guides = true
+          active('guides', true)
+          $('guides').hidden = false
+        })
         break
       case 'guides':
         guides = !guides

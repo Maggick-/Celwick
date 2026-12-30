@@ -1,4 +1,21 @@
-# 1.0.0-rc.1 validation report
+# Celwick 1.3.0-rc.1 validation report
+
+Local testing on Windows, 30 December 2026. The [roadmap](../ROADMAP.md) identifies the checks still needed before a stable release.
+
+| Scope | Result |
+| --- | --- |
+| Model, persistence and formats | 106 tests passed with Node.js 24. Run `npm test`. This includes a corrupt queue entry, invalid OTIO and ORA data, contact dependency cycles, landmarks, painted influence, repeatable particles, lighting connections, safe file replacement and archive cancellation. |
+| Editor | 18 Google Chrome workflows passed with `npm run test:studio`. The suite covers migration of versions 1–3 to v4, save and reopen, clean guides, PNG comparisons, audio sync, drawing, mixed-rate boards and paused delivery. |
+| Packaged Windows x64 | The isolated [desktop test](../e2e/desktop.js) passed against the packaged executable with scripted file picker responses. It exercised real saves, re-opening, WebM with Opus, contact PDF, a streamed 48-frame ZIP, a 120-frame queued ZIP, cancelled replacement, unsaved close and forced renderer recovery. |
+| Windows file lock | An initial native run encountered EPERM on replacement. The corrected build retries the final atomic rename on temporary Windows locks for up to 945 ms of total delay. Tests simulate both recovery and persistent refusal. A refusal retains the original file. |
+| Drawing and lighting | The revised grip remains within 0.001 pixel of its strap target across 48 frames. The lighting preview agrees with separate PNG downloads at frames 11, 23 and 36. A seeded particle frame survives save, reopen and batch export. |
+| Review and editorial | Python OpenTimelineIO 0.18.1 read the five-cut bundle, including a repeated source, and wrote the edit back. The 24/30 fps mix runs for 144 output frames at 24 fps. FFprobe decoded all four WebM proxies. The example contact sheet has two pages. See [reproduction steps](BOARD12.md#validation). |
+| Output | Pause at frame 96 of 120, reload the board, verify and reuse all 96, render 24 and inspect the 120-entry ZIP. FFprobe counted 48 VP9 frames at 960 × 540, 24 fps and 2.000 seconds in the Petal movie. |
+| Packaging | Inno Setup 6.7.1 compiled the Windows x64 installer. The portable Windows ZIP and both Mac archives passed structural checks. All builds are unsigned. The Mac archives were built on Windows and checked for architecture, permissions, payload and framework links. |
+
+**Still unverified** · Native startup on either Mac processor, installation, upgrade and uninstall, signing and notarization, hardware pen response, independent editor round trips and long production workloads remain open. The reference library check does not certify compatibility with a particular video editor. Keep old project files and save a new copy after migration. Recovery snapshots can miss the most recent edits.
+
+## Earlier 1.0.0-rc.1 results
 
 Local run on 30 December 2026. Each result describes the stated environment. The [roadmap](../ROADMAP.md) keeps outstanding qualification work open.
 

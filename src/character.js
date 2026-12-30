@@ -1,6 +1,10 @@
 import { editRow, keyPose, layer, poseAt, hasArt } from './model.js'
 import {
   inBranch,
+  activeContact,
+  canParent,
+  inverse,
+  targetAt,
   isPart,
   pivotOf,
   limbPose,
@@ -9,7 +13,7 @@ import {
   transformPoint,
   removeLayer
 } from './rig.js'
-import { pinAt, sideOf } from './limb.js'
+import { sideOf } from './limb.js'
 
 const check = (test, message) => {
   if (!test) throw new Error(message)
@@ -72,7 +76,69 @@ function solve(p, index, frame, pin) {
   return limbPose(p, upper, frame, parentMatrix(p, index, frame), poseAt(upper, frame), pin)
 }
 
-export function pinTarget(p, index, f, pin) {
+function replaceContact(row, first, last, next) {
+  const contacts = []
+  for (const c of row.chain.contacts ?? []) {
+    if (c.last < first || c.first > last) contacts.push(c)
+    else {
+      if (c.first < first) contacts.push({ ...c, last: first - 1 })
+      if (c.last > last) contacts.push({ ...c, first: last + 1 })
+    }
+  }
+  if (next) contacts.push(next)
+  row.chain = { ...row.chain, contacts: contacts.sort((a, b) => a.first - b.first) }
+}
+
+export function contactRange(p, index, f, first, last, prop = null, clear = false) {
+  checkedChain(p, index)
+  const row = p.layers[index]
+  unlocked(p.layers[byId(p, row.chain.tip)])
+  check(
+    Number.isInteger(first) && Number.isInteger(last) && first >= 1 && last <= p.length && first <= last,
+    'Choose an inclusive range inside the scene.'
+  )
+  if (clear) return editRow(p, index, r => replaceContact(r, first, last))
+  check(f >= first && f <= last, 'Set the playhead inside the contact range first.')
+  const [start, mid, tip] = chainPoints(p, index, f)
+  let [x, y] = tip
+  const pole = sideOf(start, mid, tip)
+  check(solve(p, index, f, { x, y, pole }), 'Set distinct shoulder, elbow and wrist pivots first.')
+  if (prop !== null) {
+    const other = byId(p, prop)
+    check(
+      other >= 0 && canParent(p, index, other),
+      'This prop depends on the same joint. Choose another layer.'
+    )
+    ;[x, y] = transformPoint(inverse(worldMatrix(p, other, f)), tip)
+  }
+  check(
+    [x, y].every(n => Number.isFinite(n) && Math.abs(n) <= 20000),
+    'The captured point exceeds the coordinate limit.'
+  )
+  return editRow(p, index, r =>
+    replaceContact(r, first, last, { first, last, x, y, pole, ...(prop ? { prop } : {}) })
+  )
+}
+
+// Target edits and FK switches release a held contact from that point on.
+// A pole or rotation edit changes the posture without dropping the prop.
+function releaseAt(row, frame) {
+  const c = activeContact(row, frame)
+  if (c) replaceContact(row, frame, c.last)
+}
+
+export function jointLimits(p, index, min, max) {
+  checkedChain(p, index)
+  check(
+    Number.isFinite(min) && Number.isFinite(max) && min >= 0 && max <= 180 && max >= min,
+    'Bend limits must increase from 0° to 180°.'
+  )
+  return editRow(p, index, r => {
+    r.chain = { ...r.chain, limits: { min, max } }
+  })
+}
+
+export function pinTarget(p, index, f, pin, keepContact = false) {
   checkedChain(p, index)
   const { x, y, pole } = pin
   check(
@@ -93,7 +159,10 @@ export function pinTarget(p, index, f, pin) {
     )
     ik.polePoint = pin.polePoint
   }
-  return editRow(p, index, r => keyPose(r, f, { ik }))
+  return editRow(p, index, r => {
+    if (!keepContact) releaseAt(r, f)
+    keyPose(r, f, { ik })
+  })
 }
 
 // FK → IK uses the existing wrist and bend side, including any animated parent.
@@ -135,15 +204,15 @@ export function holdRotation(p, index, f, enabled) {
   const row = p.layers[index],
     tip = byId(p, row.chain.tip)
   unlocked(p.layers[tip])
-  const pin = pinAt(row, f)
+  const pin = targetAt(p, row, f)
   check(pin?.enabled, 'Pin the end layer first.')
   if (enabled) {
     const m = worldMatrix(p, tip, f)
-    return pinTarget(p, index, f, { ...pin, angle: (Math.atan2(m[1], m[0]) * 180) / Math.PI })
+    return pinTarget(p, index, f, { ...pin, angle: (Math.atan2(m[1], m[0]) * 180) / Math.PI }, true)
   }
   const current = solve(p, index, f, pin)?.tip
   if (!current) return p
-  const next = pinTarget(p, index, f, { ...pin, angle: undefined })
+  const next = pinTarget(p, index, f, { ...pin, angle: undefined }, true)
   return editRow(next, tip, r => keyPose(r, f, limitAngle(current)))
 }
 
@@ -151,13 +220,14 @@ export function holdRotation(p, index, f, enabled) {
 // target on the switch key so interpolation up to it remains continuous.
 export function switchFK(p, index, f) {
   const lower = checkedChain(p, index)
-  const pin = pinAt(p.layers[index], f)
+  const pin = targetAt(p, p.layers[index], f)
   if (!pin?.enabled) return p
   const angles = solve(p, index, f, pin)
   check(angles, 'The chain has coincident pivots.')
-  const next = editRow(p, index, r =>
+  const next = editRow(p, index, r => {
+    releaseAt(r, f)
     keyPose(r, f, { ...limitAngle(angles.upper), ik: { ...pin, enabled: false } })
-  )
+  })
   const keyed = editRow(next, lower, r => keyPose(r, f, limitAngle(angles.lower)))
   if (!angles.tip) return keyed
   const tip = byId(p, p.layers[index].chain.tip)
@@ -173,7 +243,7 @@ export function bakeLimb(p, index) {
     tipKeys = {}
   let orient = false
   for (let f = 1; f <= p.length; f++) {
-    const pin = pinAt(p.layers[index], f)
+    const pin = targetAt(p, p.layers[index], f)
     const solved = pin?.enabled ? solve(p, index, f, pin) : null
     const { ik, ...upper } = solved?.upper ?? poseAt(p.layers[index], f)
     upperKeys[f] = limitAngle(upper)
@@ -204,7 +274,7 @@ export function savePose(p, index, f, name) {
   for (let i = 0; i < p.layers.length; i++) {
     const row = p.layers[i]
     if (!row.chain || !inBranch(p, i, index)) continue
-    const pin = pinAt(row, f)
+    const pin = targetAt(p, row, f)
     const angles = pin?.enabled ? solve(p, i, f, pin) : null
     if (angles) {
       overrides.set(row.id, limitAngle(angles.upper))
@@ -216,7 +286,7 @@ export function savePose(p, index, f, name) {
     if (!inBranch(p, i, index)) return
     const pose = { ...(overrides.get(row.id) ?? poseAt(row, f)) }
     if (row.chain) {
-      const pin = pinAt(row, f)
+      const pin = targetAt(p, row, f)
       if (pin) pose.ik = pin
       else {
         const [x, y] = pivotWorld(p, byId(p, row.chain.tip), f)
@@ -248,6 +318,7 @@ export function recallPose(p, index, f, name) {
     next = editRow(next, i, r => {
       const copy = { ...pose }
       if (!r.chain) delete copy.ik
+      else releaseAt(r, f)
       keyPose(r, f, copy)
       r.keys[f] = copy
     })

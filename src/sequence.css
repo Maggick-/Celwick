@@ -88,6 +88,144 @@
   border: 1px solid var(--line);
   border-radius: 5px;
 }
+#cutReview,
+#cutStrip b {
+  color: #e8ecf6;
+  background: #232834eb;
+  font-size: 11px;
+  font-weight: 600;
+}
+#cutReview {
+  width: 100%;
+  margin-top: 10px;
+  justify-content: flex-start;
+  font-size: 12px;
+}
+#cutReview::after {
+  content: 'Review ›';
+  color: var(--dim);
+  font-weight: 400;
+  margin-left: auto;
+}
+#cutStrip button {
+  position: relative;
+}
+#cutStrip b {
+  position: absolute;
+  bottom: 30px;
+  left: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  max-width: calc(100% - 18px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#sequence [data-state='approved'] {
+  color: #82e2bb;
+}
+#sequence [data-state='review'],
+#cutPending:enabled {
+  color: var(--gold);
+}
+#sequence [data-state='changes'],
+#otioResult.warning {
+  color: #ffac96;
+}
+#shotReview,
+#editorial {
+  width: min(94vw, 520px);
+}
+#shotReview strong,
+#otioSummary,
+#otioResult {
+  overflow-wrap: anywhere;
+}
+#reviewComment {
+  font: inherit;
+  background: var(--well);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 9px;
+  resize: vertical;
+}
+#reviewPast {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 14px;
+}
+#reviewPast summary {
+  cursor: pointer;
+}
+#reviewPast ol {
+  list-style: none;
+  padding: 0;
+  color: var(--dim);
+  font-size: 12px;
+  overflow: auto;
+  max-height: 220px;
+}
+#reviewPast li {
+  border-left: 2px solid var(--gold);
+  padding: 4px 10px;
+  margin-bottom: 10px;
+  color: var(--text);
+}
+#reviewPast p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin-top: 4px;
+}
+#editorial {
+  width: min(94vw, 630px);
+}
+.exchangeTools,
+#proxyWait,
+.sourceChoice {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.exchangeTools {
+  justify-content: space-between;
+}
+.mediaMap {
+  max-height: 43vh;
+  overflow: auto;
+  margin-top: 12px;
+}
+.sourceChoice {
+  padding: 9px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.sourceChoice div {
+  flex: 1;
+  min-width: 0;
+}
+.sourceChoice strong,
+.sourceChoice small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sourceChoice small {
+  color: var(--dim);
+}
+.sourceChoice select {
+  width: 40%;
+  font-size: 12px !important;
+}
+#proxyWait {
+  margin-top: 12px;
+}
+#cutDetail .fxLine {
+  margin-top: 8px;
+}
+#cutDetail .field {
+  margin-top: 8px;
+}
 .cutTransport {
   border-block: 1px solid #16171c;
   gap: 16px;
@@ -213,6 +351,15 @@
   width: 130px;
 }
 @media (max-width: 1120px) {
+  .cutHead {
+    gap: 9px;
+  }
+  #boardTitle {
+    width: min(18vw, 240px);
+  }
+  .cutControls {
+    padding-inline: 8px;
+  }
   .cutControls,
   .cutControls .right {
     gap: 2px;
@@ -233,6 +380,18 @@
   }
 }
 @media (max-width: 960px) {
+  .cutHead button {
+    padding-inline: 6px;
+  }
+  .cutHead {
+    padding-inline: 12px;
+  }
+  .cutControls button {
+    padding-inline: 4px;
+  }
+  #cutStats {
+    display: none;
+  }
   #menuBar button {
     padding-inline: 5px;
   }
@@ -257,5 +416,12 @@
   }
   #cutStrip canvas {
     height: 60px;
+  }
+  #cutStrip b {
+    font-size: 10px;
+    bottom: 28px;
+  }
+  #cutDetail {
+    padding: 10px 14px;
   }
 }

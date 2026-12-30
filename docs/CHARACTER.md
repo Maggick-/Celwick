@@ -12,7 +12,7 @@ Open **File → Open Cable Car · IK**. This editable, 48-frame shot follows a c
 4. Check **Hold end rotation** to keep the glove’s current world angle as the arm moves. Try the same control with a planted foot. The ankle position and the shoe angle can stay fixed while the hips move.
 5. Open **Pose presets**, name this pose and save it. At another frame choose **Key pose**. The upper arm, forearm and glove are keyed together. Undo once to restore the previous keys.
 
-The strap and wrist in this example use matching target positions and timing at frames 1, 13, 25, 37 and 48. If you edit one track, adjust the other to keep contact. An orange joint marks the actual end position. A mint square marks the target. A reach warning reports their separation in scene pixels.
+The wrist now follows the strap directly on frames 1–48. Move only the strap to revise the reach. Manual target keys, switching to FK or applying a pose releases the remaining section of that contact. An orange joint marks the actual end position. A mint square marks the target. A reach warning reports their separation in scene pixels. See [Live contacts and onion skins](POSES11.md) for range pins and joint limits.
 
 ## Build an arm or a leg
 
@@ -37,16 +37,16 @@ In **Move** or **Camera**, choose **Timing channel**. Shared interpolation is th
 
 Drag either Bézier handle, or focus the graph and press **1** or **2** to choose a handle. Arrow keys nudge by 0.01 and Shift increases the step to 0.1.
 
-**Show motion path** marks the playhead in white, keys in amber and individual frames in turquoise. A layer path follows its pivot. **World** projects the whole trajectory through the current camera. **Screen** includes the camera and parallax on each sampled frame. The camera’s own path tracks its center. Paths and joint guides are editor overlays and stay out of exports.
+**Show motion path** marks the playhead in white, keys in amber and individual frames in turquoise. A layer path follows its pivot. **World** projects the whole trajectory through the current camera. **Screen** includes the camera and parallax on each sampled frame. The camera’s own path tracks its center. **Path range** limits the trail to four, eight or sixteen frames on each side of the playhead, or the full shot. Paths and joint guides stay out of exports.
 
 ## Verification and next research
 
 The [model tests](../test/character.test.js) track the glove against the moving strap, a foot against a scrolling platform, and an ankle under a rotating parent. The test checks less than one scene pixel of contact drift at each of 48 frames. Other cases cover unreachable targets, pole interpolation, rotation holds, template resizing, baking, path projection and damaged project data. The [Chrome workflow](../e2e/character.js) also compares the visible image before and after a switch to FK.
 
-| Reference | What it informed | Proposed follow-up experiment |
+| Reference | What it informed | Exercise |
 | --- | --- | --- |
-| [Harmony’s IK keyframe constraints](https://docs.toonboom.com/help/harmony-25/premium/cut-out-animation/set-ik-keyframe-constraint.html) | A pinned foot needs control over orientation as well as location. Celwick offers a keyed end rotation hold. | Add a range command to pin a heel for frames 9–17. Compare the pose before and after the interval, plus sole drift within it. |
-| [Harmony’s IK setup](https://docs.toonboom.com/help/harmony-25/premium/cut-out-animation/about-ik-setup.html) | A pole controls bend direction. Joint angle limits would also help prevent implausible bends. | Test a knee limit over a 48-frame walk. When a target exceeds the limit, report the residual distance without stretching a drawing. |
+| [Harmony’s IK keyframe constraints](https://docs.toonboom.com/help/harmony-25/premium/cut-out-animation/set-ik-keyframe-constraint.html) | A pinned foot needs control over orientation as well as location. Celwick offers a keyed end rotation hold. | Pin a heel for frames 9–17. Compare the pose before and after the interval, plus sole drift within it. |
+| [Harmony’s IK setup](https://docs.toonboom.com/help/harmony-25/premium/cut-out-animation/about-ik-setup.html) | A pole controls bend direction. Joint limits constrain the elbow or knee flexion in IK. | Test a knee limit over a 48-frame walk. When a target exceeds the limit, check the residual distance without stretching a drawing. |
 | [Blender's motion paths](https://docs.blender.org/manual/en/latest/animation/motion_paths.html) | Visualizing the path helps diagnose uneven spacing. The editor samples the entire shot in world or screen space. | Compare the full path with a moving window of eight frames on each side of the playhead. Test whether a small hitch is easier to locate. |
 
-A separate proposal is to bind an IK target to a moving prop layer. Test it by changing the strap's key at frame 13 and verifying that the glove follows automatically. Require a cycle check and a clear fallback if the prop is removed.
+The [1.1 regression tests](../test/poses11.test.js) cover a revised prop, rotated grip offsets, mixed fixed and tracked contacts, dependency cycles, template remapping, joint limits and deletion after baking.

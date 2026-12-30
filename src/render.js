@@ -1,4 +1,5 @@
-import { drawing, frames, heldAt, clamp } from './model.js'
+import { drawing, clamp } from './model.js'
+import { onionSamples } from './onion.js'
 import { celBounds, displayMatrix } from './drawing.js'
 import { drawPart } from './scene.js'
 import { renderGroups } from './effects.js'
@@ -256,7 +257,7 @@ function composite(g, p, i, f, options, tint = null, asMask = false) {
   const dest = maskIndex === -1 ? g : buffer('clipped', p.width, p.height)
   g.save()
   if (!asMask) g.globalCompositeOperation = layer.blend
-  g.globalAlpha = inherited * clamp(layer.opacity / 100, 0, 1) * (tint ? 0.3 : 1)
+  g.globalAlpha = inherited * clamp(layer.opacity / 100, 0, 1) * (tint ? (options.ghostOpacity ?? 0.3) : 1)
   dest.save()
   dest.transform(...displayMatrix(p, i, f, pose ? { index, pose } : null, camera))
   dest.drawImage(image, bounds.left, bounds.top)
@@ -286,14 +287,17 @@ export function paint(g, p, f, options = {}) {
       const row = p.layers[i]
       if (!row.visible || (options.include && !options.include(row, i))) return
       if (i === options.index && options.onion) {
-        const at = heldAt(row.cels, f)
-        const prev = frames(row.cels).findLast(n => n < at)
-        const next = frames(row.cels).find(n => n > f)
-        if (prev) composite(g, p, i, prev, options, '#ff4956')
-        if (next) composite(g, p, i, next, options, '#27daff')
+        for (const ghost of onionSamples(row, f, p.length, options.onionPreview)) {
+          g.save()
+          g.translate(ghost.x, ghost.y)
+          composite(g, p, i, ghost.frame, { ghostOpacity: ghost.opacity }, ghost.tint)
+          g.restore()
+        }
       }
       composite(g, p, i, f, options)
     },
-    buffer
+    buffer,
+    (g, i) => composite(g, p, i, f, options, null, true),
+    options.include
   )
 }

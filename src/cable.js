@@ -216,7 +216,11 @@ export function cableDemo() {
   lower.pivot = { x: 784, y: 596 }
   hand.parent = lower.id
   hand.pivot = { x: 938, y: 399 }
-  upper.chain = { lower: lower.id, tip: hand.id }
+  upper.chain = {
+    lower: lower.id,
+    tip: hand.id,
+    contacts: [{ first: 1, last: p.length, prop: strap.id, x: 859, y: 215, pole: 1 }]
+  }
   strap.pivot = { x: 859, y: 215 }
   for (const [f, x, y] of [
     [1, 0, 0],
