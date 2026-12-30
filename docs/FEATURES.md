@@ -1,15 +1,26 @@
-# Celwick 1.7 candidate feature inventory
+# Celwick 2.1 candidate feature inventory
 
 This inventory covers the controls in the desktop candidate. The [roadmap](../ROADMAP.md) lists the acceptance exercises and next milestones. [Research notes](RESEARCH.md) explain the proposals and their sources.
 
-## New in 1.4 through 1.7
+## New in 1.8 through 2.1
+
+Open **File → Open The Signal · 2.5D**. The five tabs on the right of **Card stage** share the selection, time and undo history. Save a set as an embedded version 2 file. Existing version 1 sets open in the new editor.
+
+| Milestone | New controls |
+| --- | --- |
+| [1.8 · Layout](SETS18.md) | Pivot groups with animation keys, linked set revisions with preview and whole-card overrides, live card surface targets, sloping floor and shelf guides, alpha edge and hole scans, numbered card sequences with hold or blank gaps. |
+| [1.9 · Space](SPACE19.md) | Keyed depth on a layer or rig subtree, explicit holdouts, 17 × 17 depth relief, perspective painting projection with uncovered-region overlays, hinged lids and floor spill. |
+| [2.0 · Camera](CAMERA20.md) | 24 named takes per set, frame cuts, framing locks, focus pulls, atmospheric haze and grading, repeatable shake, selective motion blur. |
+| [2.1 · Studio exchange](EXCHANGE21.md) | Blender package, ID and depth outputs with a selected matte, numbered RGBA and OTIO handles, synchronized revision playback and source marks, proxy texture previews, linked lighting templates with named glow inputs. |
+
+## Added in 1.4 through 1.7
 
 | Goal | Controls |
 | --- | --- |
 | [Stage image cards](CARDS.md) | Click **Card stage**. Load local backgrounds, floors, cutouts, six-panel perimeters, three-view props, glow masks or animation sheets. Import measured screen-space and shelf layouts. Use the top view and camera view to place pieces in metres, preserve framing when changing depth and fit the entire camera move. |
 | [Animate the set](CARDS.md#animate-a-card-or-a-camera) | Key card position, size, turn, opacity and glow. Animate the angle, translation and lens of the perspective camera. Choose near or far cel passes, a shared actor depth and a reference preview. Save a reusable set or a four-angle PNG. **File → Open Tidewatch** demonstrates the workflow. |
 | [Timing and retakes](RETAKES.md) | **Timing…** handles pose labels, forward, reverse and ping-pong cycles, linked or independent drawings, time stretching with collision checks, corrections across multiple drawings and printable exposure sheets. |
-| [Character acting](ACTING.md) | **Rig** offers a two- or three-pose slider, nine-pose grid, gaze with delay and travel limits, moving grips, hand-to-hand object transfers and a sampled target from a card surface. Refresh tracking after set changes. |
+| [Character acting](ACTING.md) | **Rig** offers a two- or three-pose slider, nine-pose grid, gaze with delay and travel limits, moving grips, hand-to-hand object transfers and a live or sampled target from a card surface. Refresh the saved fallback after set changes. |
 | [Local dialogue suggestions](ACTING.md#generate-mouth-cues) | **Cues…** analyzes an imported WAV and generates suggested mouth openings from sound levels. Adjust thresholds and holds, inspect replacements and protect closures with pins. Use a manual or external cue table for phonemes. |
 | [Drawing and scans](INK.md) | Draw on Over, Ink, Paint or Under. Edit invisible fill boundaries on Fence. Set directional pencil texture and local palette overrides. Import up to 24 scans, align two points, clean ink and keep fitted originals. |
 | [Editorial review](EDITORIAL17.md) | Compare a saved approval with a revised frame side by side or with a wipe. Jump to changes, add a dissolve with handles and mix a separate WAV stem. Adjust preview resolution, inspect cache use and update a portable proxy folder. |
@@ -81,6 +92,6 @@ Each layer has a drawing track of holds and a separate motion track of poses. La
 | --- | --- |
 | Import sound | **Audio** imports a mono or stereo uncompressed PCM or float WAV into an embedded 48 kHz lane. Choose **+ WAV** to add a second. Importing again replaces the selected lane in one undoable edit. The waveform follows the frame ruler. Scrub gives short audio cues when seeking. |
 | Sync | Shift-click the waveform to add or remove a marker, or use the marker controls. Navigate between markers, nudge by frames or enter a signed sample offset. A positive offset delays playback. Mute, remove and undo are supported. Playback follows the audio clock when sound is active. Map CSV, JSON or Rhubarb timing to drawings with **Cues…**. **Pin** protects a hold from imports. |
-| Save | **Ctrl/⌘ S** writes a version 5 `.celwick` project. Versions 1–4 migrate on open. Save a new copy to keep the old format. Repeated PNGs share one media entry. The last local draft can recover after an interruption. Save separate project files for all shots you want to retain. |
+| Save | **Ctrl/⌘ S** writes a version 6 `.celwick` project. Versions 1–5 migrate on open. Save a new copy to keep the old format. Repeated PNGs share one media entry. The last local draft can recover after an interruption. Save separate project files for all shots you want to retain. |
 | Deliver | PNG exports the current frame. OpenRaster exports it with raster layers. ZIP contains the full numbered PNG sequence. Both preserve transparency. WebM exports the entire shot on white with optional Opus audio and VP9 or VP8 video. The encoder must be available. Export supports cancellation. |
 | Limits | 1–480 frames, 1–60 fps, 48 drawing layers, 192 cards, 384 stage textures, 64–2,560 pixels per canvas side. Full-size backgrounds can be up to 8,192 pixels per side and 16 megapixels total. Allow up to 48 megapixels of imported images, 24 MiB decoded PCM per lane and 32 MiB per project. Desktop PNG ZIP supports just under 4 GiB. Other exports support 128 MiB. Media encoding and other data count toward the project limit. |

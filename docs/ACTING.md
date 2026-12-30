@@ -5,9 +5,10 @@ Try **File → Open Firefly · Acting** for a face with nine saved poses and sep
 ## Track a point on a card
 
 1. In **Tidewatch**, choose **Rig → Track a card…** on an ordinary layer. Select **Beacon island**. Keep **From left** at 50 and set **From top** to 28. A mint crosshair marks a point on the tower. Scrub the shot to check it.
-2. Choose **Create track**. A hidden layer named **Track · Beacon island** receives one motion key for every scene frame. The layer's pivot follows the selected point. Its drawing is empty. The crosshair only appears during setup.
+2. Leave **Follow camera and card edits live** checked and choose **Create track**. A hidden layer named **Track · Beacon island** evaluates the attachment while you work. It saves one backup key for each scene frame. The layer's pivot follows the selected point. Its drawing is empty. The crosshair only appears during setup.
 3. Select a separate character or prop. Choose the tracking layer under **Gaze…**, **Contact range** or **Pass prop between hands…**. For a hand on a railing, pose the hand at the contact point first and pin it to the tracking layer. Keep character parallax at 100% for the same 2D camera response as the stage.
-4. **Refresh after revising the set.** Changes to the stage camera, card position or size, actor depth and shot duration require another sample. Select the hidden layer and choose **Refresh card track…**. Confirm the card, especially if several have the same name. **Replace track** retains the layer ID for existing followers and overwrites its motion keys. Undo restores the previous track.
+4. Move the camera and the island in **Card stage**. The live point follows both, even after a card rename or reorder. If you assign a separate character depth, use the same depth for the helper. A missing card or unavailable surface uses the saved keys. Check **Card stage → Sets** for warnings.
+5. To revise the anchor, select the hidden layer and choose **Refresh card track…**. Confirm the card, especially on a sampled track from an older scene. **Replace track** retains the layer ID for existing followers and overwrites its backup keys. Uncheck the live option to bake the current move, or check it to convert an older sampled track. Undo restores the previous track.
 
 ![A point on the Tidewatch lighthouse as a target for a character](card-track.png)
 
@@ -65,7 +66,7 @@ Run `node --test test/acting.test.js e2e/acting.js` with an installed Google Chr
 
 | Proposed experiment | Acceptance exercise | Reference |
 | --- | --- | --- |
-| Surface anchors that update automatically | Move a wall and change the camera without manually refreshing a helper. Rename or reorder cards and flag removed targets. | [Blender constrained billboards](https://docs.blender.org/manual/en/latest/animation/constraints/tracking/locked_track.html) |
+| Surface orientation on a grip | Turn a crank and compare the wrist's local angle to the projected handle at 12 marked frames. | [Blender constrained tracking](https://docs.blender.org/manual/en/latest/animation/constraints/tracking/locked_track.html) |
 | Mirrored acting presets | Apply a left-hand pose on the right, then compare a partial strength blend with the initial silhouette. | [Blender pose library](https://docs.blender.org/manual/en/dev/animation/armatures/posing/editing/pose_library.html) |
 | Secondary motion on accessories | Let a coat cuff follow a reach. Seek frames out of order, then compare the baked and live paths through the stop. | [Harmony dynamic spring](https://docs.toonboom.com/help/harmony-25/premium/reference/node/constraint/dynamic-spring-node.html) |
 | Continuous controller animation | Key the two axes of a grid and revise the center pose once across a whole line. Compare with today's per-part keys. | [Harmony grid wizard](https://docs.toonboom.com/help/harmony-25/premium/master-controller/about-grid-wizard.html) and [slider workflow](https://docs.toonboom.com/help/harmony-25/premium/master-controller/use-slider-wizard.html) |

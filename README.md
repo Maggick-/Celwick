@@ -2,21 +2,32 @@
 
 An open-source desktop editor for 2D animation on Windows and macOS. Draw frame by frame, pose a cutout rig and move a camera through painted sets. Time your dialogue, compare revisions and deliver an edit with its media. The editor works offline. The source is [MIT licensed](LICENSE).
 
-**[Download Celwick 1.7 RC1](https://github.com/Maggick-/Celwick/releases/tag/v1.7.0-rc.1)** · [Feature guide](docs/FEATURES.md) · [Watch Tidewatch · 3 seconds](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Tidewatch.webm) · [Roadmap](ROADMAP.md) · [Research](docs/RESEARCH.md)
+**[Download Celwick 2.1 RC1](https://github.com/Maggick-/Celwick/releases/tag/v2.1.0-rc.1)** · [Feature guide](docs/FEATURES.md) · [Watch The Signal · 3 seconds](https://github.com/Maggick-/Celwick/releases/download/v2.1.0-rc.1/The-Signal.webm) · [Roadmap](ROADMAP.md) · [Research](docs/RESEARCH.md)
 
-![Tidewatch with the perspective stage, image cards, camera and top-down view](docs/cards.png)
+![The Signal with the camera, top view and a hinged prop](docs/signal.png)
 
 ## Get the desktop editor
 
 | Computer | Downloads | Status |
 | --- | --- | --- |
-| Windows x64 | [Portable ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Celwick-1.7.0-rc.1-win32-x64.zip) · [Setup](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Celwick-1.7.0-rc.1-win32-x64-Setup.exe) | Extract the full folder and open `Celwick.exe`. The portable app passed local testing. The installer compiled and awaits a clean install test. |
-| Apple silicon Mac | [Mac arm64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Celwick-1.7.0-rc.1-darwin-arm64.zip) | Experimental. Archive structure and architecture checked on Windows. |
-| Intel Mac | [Mac x64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/Celwick-1.7.0-rc.1-darwin-x64.zip) | Experimental. Archive structure and architecture checked on Windows. |
+| Windows x64 | [Portable ZIP](https://github.com/Maggick-/Celwick/releases/download/v2.1.0-rc.1/Celwick-2.1.0-rc.1-win32-x64.zip) · [Setup](https://github.com/Maggick-/Celwick/releases/download/v2.1.0-rc.1/Celwick-2.1.0-rc.1-win32-x64-Setup.exe) | Extract the full folder and open `Celwick.exe`. The portable app passed local testing. The installer compiled and awaits a clean install test. |
+| Apple silicon Mac | [Mac arm64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v2.1.0-rc.1/Celwick-2.1.0-rc.1-darwin-arm64.zip) · [Installer](https://github.com/Maggick-/Celwick/releases/download/v2.1.0-rc.1/Celwick-2.1.0-rc.1-darwin-arm64-Setup.pkg) | Native packaged application smoke test passed. |
+| Intel Mac | [Mac x64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v2.1.0-rc.1/Celwick-2.1.0-rc.1-darwin-x64.zip) · [Installer](https://github.com/Maggick-/Celwick/releases/download/v2.1.0-rc.1/Celwick-2.1.0-rc.1-darwin-x64-Setup.pkg) | Native packaged application smoke test passed. |
 
-**All builds are unsigned.** Mac packages have not been launched on macOS or notarized. If your system blocks a candidate, use the [source build](#build-from-source). Review the [validation report](docs/VALIDATION.md) and [checksums](https://github.com/Maggick-/Celwick/releases/download/v1.7.0-rc.1/SHA256SUMS.txt).
+**All builds are unsigned.** Mac builds have not been notarized. Installation, upgrades and removal still need testing. If your system blocks a candidate, use the [source build](#build-from-source). Review the [validation report](docs/VALIDATION.md) and [checksums](https://github.com/Maggick-/Celwick/releases/download/v2.1.0-rc.1/SHA256SUMS.txt).
 
-**Keep your originals.** Opening a version 1–4 project upgrades it to version 5 in memory. Save to a new file. Earlier releases cannot read version 5. **File → Recover a scene…** lists up to ten recent sessions stored on this device. Use named project files as your primary copies.
+**Keep your originals.** Celwick reads project versions 1–6 and writes version 6. Save to a new file. Earlier releases cannot read version 6. Set files now use version 2. **File → Recover a scene…** lists up to ten recent sessions stored on this device. Use named project files as your primary copies.
+
+## Shoot a scene in 2.5D
+
+Choose **File → Open The Signal · 2.5D** and press **Space**. At frame 32 the camera cuts from the harbor to a crate on the pier. At frame 44 a light rises through the open lid. Select **Card stage** and choose **Freight · three views**.
+
+| Stage tab | What to try |
+| --- | --- |
+| [Sets](docs/SETS18.md) | Turn the whole jetty around its pivot. Set the shelf height once for multiple props. Preview updates to linked shots and keep a local variant. |
+| [Space](docs/SPACE19.md) | Scrub the lid angle. Move a character behind the front plank. Project a painting or give it shallow relief. |
+| [Camera](docs/CAMERA20.md) | Switch takes, track the crate, change focus or adjust the impact on the lid. |
+| [Output](docs/EXCHANGE21.md) | Hold a version and wipe between moves. Export the editable Blender stage, card IDs, linear depth or numbered PNGs with handles and an OTIO timeline. |
 
 ## Build a shot from painted cards
 
@@ -64,10 +75,10 @@ npm start
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Run the project, transform, timing, audio and export tests. |
-| `npm run test:studio` | Exercise 23 end-to-end workflows with an installed Google Chrome and temporary loopback servers. |
+| `npm run test:studio` | Exercise 28 end-to-end workflows with an installed Google Chrome and temporary loopback servers. |
 | `npm run test:desktop` | Test the real Electron shell with isolated user data and controlled native dialog responses. Set `CELWICK_TEST_APP` to an executable to test a packaged build. |
 | `npm run preview` | Serve the renderer at [127.0.0.1:8758](http://127.0.0.1:8758/) for local Chrome development. |
-| `npm run package` | Build for the host in `dist/1.7.0-rc.1/`. On a Mac, append `-- x64` to target Intel. |
+| `npm run package` | Build for the host in `dist/2.1.0-rc.1/`. On a Mac, append `-- x64` to target Intel. |
 | `npm run package:mac-preview` | After packaging on Windows x64, assemble both experimental Mac ZIPs from checked Electron distributions. Requires Python 3. Set `PYTHON` to its path if needed. |
 | `npm run profile` | Measure render submission, frame pacing and JS heap samples on the fox scene. |
 | `npm run package:windows-zip` | Archive the packaged Windows x64 app and verify it with Python 3. |

@@ -1,6 +1,26 @@
 # Celwick roadmap
 
-**1.7.0-rc.1** combines all four planned milestones with a new [2.5D card stage](docs/CARDS.md). See [the full feature list](docs/FEATURES.md), [local validation](docs/VALIDATION.md) and [production experiments](docs/RESEARCH.md). The platform checks below remain open.
+**2.1.0-rc.1** delivers the 24 planned controls from 1.8 through 2.1. See the [feature inventory](docs/FEATURES.md), [validation results](docs/VALIDATION.md) and [research notes](docs/RESEARCH.md). Remaining release checks are below.
+
+## Delivered through 2.1
+
+| Milestone | First production exercise |
+| --- | --- |
+| [1.8 · Set revisions](docs/SETS18.md) | Move a grouped table, keep contact on a sloped floor and revise a linked location in six sources. Check the single override, live grip and seam report. |
+| [1.9 · Depth and occlusion](docs/SPACE19.md) | Separate a hand and a shelf with branch depth and a dedicated matte. Open a painted lid and inspect the new areas behind it. |
+| [2.0 · Cinematography](docs/CAMERA20.md) | Cut to a second camera at frame 32 in The Signal. Hold the crate in place in the composition while pulling focus. |
+| [2.1 · Studio exchange](docs/EXCHANGE21.md) | Export the stage and compare corners in Blender. Send frames with one handle on each end, then move the cut one frame in OTIO. |
+
+## Proposed milestones
+
+These 28 proposals have test scenes and success criteria. The order favors changes that reduce manual work across an episode. Dates depend on artist trials and platform qualification.
+
+| Target | Focus | First production test |
+| --- | --- | --- |
+| [2.2 · Environment revisions](docs/SET-RESEARCH.md#22--environment-layout-and-revisions) | Per-property inheritance, registration, nested groups, variants, catalog, scattering, loop phase, loading by area. | Replace a lantern with new transparent margins in six shots. Keep the base and handle within one pixel. |
+| [2.3 · Character contact](docs/SET-RESEARCH.md#23--puppet-and-prop-interaction) | Hand-driven stage props, two-handed grips, orientation, body interaction and pose changes. | Pick up the lantern and place it on a shelf in a moving shot. |
+| [2.4 · Cinematography](docs/NEXT21.md#24--camera-and-compositing) | Camera rails, lens shift, overscan, per-pixel fog, velocity passes and orthographic preview. | Move through a clearing at constant speed while keeping the subject framed. |
+| [2.5 · Finishing](docs/NEXT21.md#25--interchange-and-finishing) | Blender camera return, layered OpenEXR, richer mattes, color management, instancing and multi-shot PNG exchange. | Bring back a revised shot from another workstation and relight one object through translucent steam. |
 
 ## Delivered through 1.7
 
@@ -11,17 +31,6 @@
 | 1.6 · Ink | [Compare two scans and color two copies differently](docs/INK.md). Create editable fences, texture a line and erase on a separate plane. | Two-point registration corrects the test offset to within two pixels. The other rig's colors stay intact. |
 | 1.7 · Editorial | [Wipe between thumbnails, animate opacity, insert a dissolve and update proxies](docs/EDITORIAL17.md). | A 12-frame dissolve and WAV stem at sample 24,037 survive the OTIO library check. Unchanged media are reused. |
 | 1.7 · Sets | [Tidewatch](docs/CARDS.md) uses 15 pieces, independently keyed gulls and a three-view crate. Load a folder of images or a placement manifest. | Compare the fixed and moving camera. Check card attachments, foreground overlap, backdrop coverage and a saved set in a new shot. |
-
-## Proposed milestones
-
-The [24 experiments](docs/RESEARCH.md#twenty-four-new-experiments) have references and artist acceptance checks. The order prioritizes set revisions because a location can appear in many shots. These are planning targets without release dates.
-
-| Target | Focus | First production test |
-| --- | --- | --- |
-| 1.8 · Set revisions | Card groups, shared sets, live anchors, floor contact, edge checks and image sequences. | Change one recurring location in six shots. Keep one local variation. Find the first frame with an exposed background edge. |
-| 1.9 · Depth and occlusion | Depth per character, holdout mattes, relief, camera projection, hinged props and local light spill. | Reach behind a shelf, lift a prop and bring it in front of the body. Inspect fingers and the background under a moving light. |
-| 2.0 · Cinematography | Multiple camera takes, framing locks, focus, mist, shake and selective blur. | Use one location for a wide, close-up and reverse shot. Change focus without softening ink on the subject. |
-| 2.1 · Studio exchange | Editable Blender handoff, object and depth passes, image sequences, moving comparisons, texture proxies and effect templates. | Match three camera views on another workstation. Rebuild a composite from separate passes and check full-resolution delivery. |
 
 ## Delivered through 1.3
 
@@ -43,11 +52,11 @@ The [24 experiments](docs/RESEARCH.md#twenty-four-new-experiments) have referenc
 
 ## Checks remaining before a stable release
 
-- [x] Migrate v1–v4 projects to v5. Compare representative earlier pictures and check a v4 project without a card stage.
+- [x] Migrate v1–v5 projects to v6. Compare representative earlier pictures and check a v4 project without a card stage.
 - [x] Verify two-track WebM, sequence relinking, layered frame structure, abort after 132 MiB of real archive writes and multi-shot recovery.
 - [x] Exercise a Windows portable build, keyboard navigation, synthetic pressure and high-DPI Chrome. Record timing and heap observations.
-- [x] Build a Windows installer and portable ZIPs for Windows x64, Apple silicon and Intel Mac. Provide build scripts, checksums and test instructions.
-- [ ] Install, update and uninstall in clean Windows and Mac environments. Test both Mac CPU families including shortcuts, dialogs, recovery and decoded audio. Cross-packaging on Windows only checks structure.
+- [x] Build installers and ZIPs on native Windows x64, Apple silicon and Intel Mac hosts. Run packaged application smoke tests. Provide build scripts, checksums and test instructions.
+- [ ] Install, update and uninstall in clean Windows and Mac environments. Test both Mac CPU families including shortcuts, dialogs, recovery and decoded audio. Include real dialogs and pen hardware in the manual pass.
 - [ ] Verify pressure, eraser and fast drawing strokes on real Windows and Mac pen hardware. Complete a keyboard-only audit including the timeline, rig picker and complex dialogs.
 - [ ] Compare the layered frame in two paint applications. Rebuild on independent hosts and document differences. Sign the release artifacts and notarize the Mac packages using maintainer credentials.
 - [ ] Promote only after recorded results pass. Keep all artifacts clearly marked as candidates until then.

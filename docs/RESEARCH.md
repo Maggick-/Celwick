@@ -2,6 +2,17 @@
 
 Updated 30 December 2026. The current [feature inventory](FEATURES.md) describes the release candidate. The estimates below are relative engineering sizes. Priorities reflect what we could reproduce in short projects. Artist interviews and long production trials are still needed.
 
+## Findings from 2.1
+
+The four original milestones below now have working controls in [Sets](SETS18.md), [Space](SPACE19.md), [Camera](CAMERA20.md) and [Output](EXCHANGE21.md). The production trial used a shared night exterior, two forest takes, a hinged chest and a shelf with 102 separately positioned prop cards. The new shots and reference material remain private. The public sample **The Signal** exercises the same camera and prop controls on original harbor artwork.
+
+- The wide and close shots shared most placements. A foreground stump had to remain hidden for one view. Whole-card overrides worked for that change. An artist who wants to retain just one painting while inheriting new motion still needs finer control.
+- A placement file can represent several bottles as one painted strip. Check the silhouette before blocking a pickup. The trial selected a separate green bottle and animated its departure from the clean shelf. A separate contact point for a replacement painting would save another placement pass.
+- A close camera exposed the edge of a distant painting. Extending the sky and the side silhouette fixed the illustrated harbor. Run the coverage scan after locking a new take.
+- Blender projected the stage samples within one pixel. Matching geometry alone does not reproduce the lighting and optical treatments. Send the full composite as a reference. See [measurements and limits](VALIDATION.md).
+
+**Next research** covers [16 set and acting trials](SET-RESEARCH.md) and [12 camera and finishing trials](NEXT21.md). [Five geometry](SPACE19.md#five-follow-up-experiments) and [four camera follow-ups](CAMERA20.md#further-camera-experiments) give additional exercises. These are proposed production tests, separate from the release inventory.
+
 ## Image cards and camera staging in 1.7
 
 Two local production exercises motivated the [card stage](CARDS.md). A campfire used a screen-space layout of transparent cutouts, depth values, a clean sky, a ground texture and an animated fire sheet. A woodland set instead used a horizontal floor, six surrounding panels and props with separate front, side and top pictures. A related shelf test placed 102 objects over an empty wall. Each needs a different import strategy. None of the source projects or their pictures are distributed with Celwick.
@@ -17,7 +28,7 @@ Two local production exercises motivated the [card stage](CARDS.md). A campfire 
 
 ## Twenty-four new experiments
 
-The priorities below are design proposals for artist testing. They reflect the workflows above and the linked technical references. They have no release dates. Validate each on original artwork. Track setup time, frames that need hand repair and changes after saving and reopening.
+These were the initial targets for 1.8 through 2.1. The feature guides explain the implemented scope and limits. Longer production trials remain open. Validate each on original artwork. Track setup time, frames that need hand repair and changes after saving and reopening.
 
 ### 1.8 · Revise sets without breaking shots
 

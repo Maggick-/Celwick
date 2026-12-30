@@ -1,4 +1,20 @@
-# Celwick 1.7.0-rc.1 validation report
+# Celwick 2.1.0-rc.1 validation report
+
+30 December 2026. [Native builds and platform tests](https://github.com/Maggick-/Celwick/actions/runs/52824649306) passed on Windows x64, Apple silicon and Intel Mac. These artifacts come from the application commit eaac273. The follow-up documentation and expanded native test do not change the packaged source.
+
+| Check | Observed outcome |
+| --- | --- |
+| Core tests | 172 passed locally with Node 24. Tests include migration to version 6, shared revisions, numbered gaps, camera cuts, UV projection, linked looks and cancellation. |
+| Chrome | 28 workflows passed with `npm run test:studio` using local loopback servers. Geometry and lens tests were also exercised with WebGL disabled. |
+| Packaged Windows | Native file round trip, archive cancellation, recovery and media tests passed. The expanded test streamed a Blender archive with the stage, builder and original artwork from a quarter-size preview. Inno Setup compiled the per-user installer and the ZIP script verified the portable archive. |
+| Geometry | Blender 5.3 ran the exported builder in separate background sessions. It measured 138 on-screen corner samples on the public harbor and 1,056 across four private environments. Each scene was checked at frames 1, middle and last. Worst projected-axis error was 0.000328 px. This measures geometric agreement. Lighting, filtering and transparency differ between renderers. |
+| OTIO | OpenTimelineIO 0.18.1 resolved the four PNG filenames 1043–1046 for a two-frame cut with handles. A returned edit shifted by one frame mapped back to scene frames 45–46. Third-party editor round trips still need independent testing. |
+| Preview and passes | The selected matte used four coverage samples at 1152 × 648. The quarter-size preview differed from the exported beauty frame. The full-resolution preview matched the delivered beauty within a one-level tolerance per channel. The ID, float-depth and selection outputs describe cards only. |
+| Private trial | The six-shot board kept two paired locations, a per-shot foreground override, lantern focus, a hinged chest and a moving bottle selected from 102 prop cards. The private WebM decoded to 360 VP9 frames at 1280 × 720, 24 fps, 15 s. The public sample decoded to 72 VP9 frames at 1152 × 648, 24 fps, 3 s. |
+
+**Qualification still open** includes signing and Mac notarization, clean install, upgrade and removal, physical pen hardware, long production workloads and application-specific interchange. The 2.1 milestone is a release candidate. Retain earlier project files before saving version 6 copies.
+
+## Earlier 1.7.0-rc.1 results
 
 Windows local run, 30 December 2026. The [release checklist](../ROADMAP.md) tracks platform work separately from editor features.
 
