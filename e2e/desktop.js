@@ -37,8 +37,11 @@ test('desktop isolation, project round trip, cancellation and close protection',
   assert.match(page.url(), /^file:.*\/src\/index\.html$/)
   assert.deepEqual(await page.evaluate(() => [typeof require, typeof process]), ['undefined', 'undefined'])
   assert.deepEqual(await page.evaluate(() => Object.keys(window.celwick).sort()), [
+    'endZip',
     'openProject',
-    'saveFile'
+    'saveFile',
+    'startZip',
+    'writeZip'
   ])
   const text = JSON.stringify({ name: 'Clouds over 雪' })
   const save = name =>
@@ -98,6 +101,29 @@ test('desktop isolation, project round trip, cancellation and close protection',
   await page.click('#menu [data-action=demo]')
   await expect(layers).toHaveCount(count)
 
+  const archive = path.join(scratch, 'Drawings.zip')
+  await instance.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+  }, archive)
+  await page.click('header [data-action=export]')
+  await page.selectOption('#dialog [name=format]', 'zip')
+  await page.click('#dialog .primary')
+  await expect(page.locator('#dialog')).toBeHidden({ timeout: 60000 })
+  await expect
+    .poll(() =>
+      readFile(archive)
+        .then(b => b.readUInt16LE(b.length - 12))
+        .catch(() => 0)
+    )
+    .toBe(48)
+  const complete = await readFile(archive)
+  await page.evaluate(async () => {
+    const token = await window.celwick.startZip('Drawings.zip')
+    await window.celwick.writeZip(token, Uint8Array.of(1, 2))
+    await window.celwick.endZip(token, false)
+  })
+  assert.deepEqual(await readFile(archive), complete)
+
   await instance.evaluate(({ dialog }) => {
     dialog.showSaveDialog = dialog.showOpenDialog = async () => ({ canceled: true })
   })
@@ -118,4 +144,30 @@ test('desktop isolation, project round trip, cancellation and close protection',
   })
   await expect.poll(() => instance.evaluate(() => globalThis.closePrompted)).toBe(true)
   assert.equal(page.isClosed(), false)
+  // Crash only this test's renderer and verify recovery from disk on reload.
+  await page.waitForTimeout(900)
+  await instance.evaluate(async ({ BrowserWindow }) => {
+    const wc = BrowserWindow.getAllWindows()[0].webContents
+    const recovered = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('Automatic recovery timed out')), 20000)
+      wc.once('did-finish-load', () => {
+        clearTimeout(timer)
+        resolve()
+      })
+    })
+    wc.forcefullyCrashRenderer()
+    await recovered
+  })
+  // Playwright closes its Page on a crash. Read the restarted window from Electron.
+  await expect
+    .poll(
+      () =>
+        instance.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(
+            "[document.body.dataset.ready,document.querySelectorAll('#rows .layer').length,document.title.includes('*')]"
+          )
+        ),
+      { timeout: 15000 }
+    )
+    .toEqual(['true', count + 1, true])
 })

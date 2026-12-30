@@ -1,5 +1,7 @@
 import { uid, migrateRigs, validateRigs, writeCel } from './rig.js'
 import { validateAudio } from './audio.js'
+import { validateEffects } from './effects.js'
+import { validateVariants, validateStrip } from './finish.js'
 
 export const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 export const inks = [
@@ -67,7 +69,7 @@ export function createProject(
   background = '#ffffff'
 ) {
   return {
-    version: 2,
+    version: 3,
     name,
     width,
     height,
@@ -121,27 +123,39 @@ export function curveValue([x1, y1, x2, y2], time) {
 }
 
 // A held exposure and an interpolated transform have independent clocks.
+export function eased(key, prop, t) {
+  const channel = key.channels?.[prop] ?? key
+  if (channel.ease === 'hold') return 0
+  if (channel.ease === 'smooth') return t * t * (3 - 2 * t)
+  if (channel.ease === 'curve') return curveValue(channel.curve || defaultCurve, t)
+  return t
+}
+
 export function poseAt(row, f) {
   const prev = heldAt(row.keys, f)
   if (!prev) return defaultPose
   const a = row.keys[prev]
   const next = frames(row.keys).find(n => n > f)
-  if (prev === f || !next || a.ease === 'hold') return a
+  if (prev === f || !next || (a.ease === 'hold' && !a.channels)) return a
   const b = row.keys[next]
-  let t = (f - prev) / (next - prev)
-  if (a.ease === 'smooth') t = t * t * (3 - 2 * t)
-  if (a.ease === 'curve') t = curveValue(a.curve || defaultCurve, t)
+  const t = (f - prev) / (next - prev)
   const pose = { ease: a.ease }
   if (a.curve) pose.curve = a.curve
-  for (const prop of ['x', 'y', 'scale', 'angle']) pose[prop] = a[prop] + (b[prop] - a[prop]) * t
-  if (a.bend) pose.y += 4 * t * (1 - t) * a.bend
+  if (a.channels) pose.channels = a.channels
+  for (const prop of ['x', 'y', 'scale', 'angle']) {
+    const u = eased(a, prop, t)
+    pose[prop] = a[prop] + (b[prop] - a[prop]) * u
+    if (prop === 'y' && a.bend) pose.y += 4 * u * (1 - u) * a.bend
+  }
   return pose
 }
 
 export function keyPose(row, f, patch) {
   const pose = poseAt(row, f)
+  const inheritedPin = !row.keys[f] && pose.ik && (!patch.ik || patch.ik === pose.ik)
   if (f !== 1 && !row.keys[1]) row.keys[1] = { ...defaultPose }
   row.keys[f] = { ...pose, ...patch }
+  if (inheritedPin) delete row.keys[f].ik
 }
 
 export function toLocal([x, y], pose, { width, height }) {
@@ -181,10 +195,17 @@ export function resize(project, length) {
     ...project,
     length,
     camera: { keys: trim(project.camera.keys) },
-    layers: project.layers.map(r => ({ ...r, cels: trim(r.cels), keys: trim(r.keys) }))
+    layers: project.layers.map(r => ({
+      ...r,
+      ...(r.cuePins ? { cuePins: r.cuePins.filter(n => n <= length) } : {}),
+      cels: trim(r.cels),
+      keys: trim(r.keys)
+    }))
   }
-  if (project.audio)
-    next.audio = { ...project.audio, markers: project.audio.markers.filter(n => n <= length) }
+  for (const key of ['audio', 'audio2']) {
+    const lane = project[key]
+    if (lane) next[key] = { ...lane, markers: lane.markers.filter(n => n <= length) }
+  }
   return next
 }
 
@@ -222,7 +243,7 @@ export function parseProject(text) {
   } catch {
     throw new Error('Cannot read this file as a Celwick project.')
   }
-  check(p?.version === 1 || p?.version === 2, 'Unsupported project. Open a version 1 or 2 .celwick file.')
+  check([1, 2, 3].includes(p?.version), 'Unsupported project. Open a version 1, 2 or 3 .celwick file.')
   const integer = (n, a, b) => Number.isInteger(n) && n >= a && n <= b
   const num = (n, a, b) => Number.isFinite(n) && n >= a && n <= b
   const label = n => typeof n === 'string' && n.trim().length > 0 && n.length <= 80
@@ -245,12 +266,12 @@ export function parseProject(text) {
       )
     )
     migrateRigs(p)
-    p.version = 2
     p.palette = defaultPalette()
     p.camera = { keys: {} }
     for (const r of p.layers)
       Object.assign(r, { mask: null, blend: 'source-over', invert: false, depth: 100 })
   }
+  p.version = 3
   validateAudio(p)
   check(Array.isArray(p.palette) && integer(p.palette.length, 1, 60))
   const swatches = new Set()
@@ -258,6 +279,7 @@ export function parseProject(text) {
     check(object(s) && label(s.name) && label(s.id) && color(s.color) && !swatches.has(s.id))
     swatches.add(s.id)
   }
+  validateVariants(p)
   const validTrack = track =>
     object(track) && Object.keys(track).every(k => integer(+k, 1, p.length) && String(+k) === k)
   function validateKeys(track) {
@@ -270,6 +292,29 @@ export function parseProject(text) {
       if (key.curve !== undefined)
         check(Array.isArray(key.curve) && key.curve.length === 4 && key.curve.every(c => num(c, 0, 1)))
       if (key.bend !== undefined) check(num(key.bend, -5000, 5000))
+      if (key.channels !== undefined) {
+        check(object(key.channels))
+        for (const [channel, value] of Object.entries(key.channels)) {
+          check(['x', 'y', 'angle', 'scale'].includes(channel) && object(value))
+          check(['linear', 'smooth', 'hold', 'curve'].includes(value.ease))
+          if (value.curve !== undefined)
+            check(
+              Array.isArray(value.curve) && value.curve.length === 4 && value.curve.every(c => num(c, 0, 1))
+            )
+        }
+      }
+      if (key.ik !== undefined) {
+        const pin = key.ik
+        check(object(pin) && num(pin.x, -20000, 20000) && num(pin.y, -20000, 20000))
+        check([1, -1].includes(pin.pole) && typeof pin.enabled === 'boolean')
+        if (pin.angle !== undefined) check(num(pin.angle, -180, 180))
+        if (pin.polePoint !== undefined)
+          check(
+            Array.isArray(pin.polePoint) &&
+              pin.polePoint.length === 2 &&
+              pin.polePoint.every(c => num(c, -20000, 20000))
+          )
+      }
     }
   }
   check(object(p.camera))
@@ -278,12 +323,35 @@ export function parseProject(text) {
   for (const row of p.layers) {
     check(object(row) && label(row.name) && color(row.color) && num(row.opacity, 0, 100))
     check(typeof row.visible === 'boolean' && typeof row.locked === 'boolean')
+    if (row.cuePins !== undefined)
+      check(
+        Array.isArray(row.cuePins) &&
+          row.cuePins.length <= p.length &&
+          row.cuePins.every((n, i) => integer(n, 1, p.length) && n > (row.cuePins[i - 1] ?? 0)),
+        'Invalid cue pin frames.'
+      )
     check(validTrack(row.cels) && Array.isArray(row.library))
     validateKeys(row.keys)
+    if (row.poseBook !== undefined) {
+      check(Array.isArray(row.poseBook) && row.poseBook.length <= 80)
+      for (const preset of row.poseBook) {
+        check(
+          object(preset) &&
+            label(preset.name) &&
+            Array.isArray(preset.parts) &&
+            integer(preset.parts.length, 1, 48)
+        )
+        for (const part of preset.parts) {
+          check(object(part) && label(part.id))
+          validateKeys({ 1: part.pose })
+        }
+      }
+    }
     check(Object.hasOwn(blends, row.blend) && num(row.depth, 0, 300) && typeof row.invert === 'boolean')
     check(row.mask === null || (row.mask !== row.id && p.layers.some(r => r?.id === row.mask)))
     for (const cel of [...Object.values(row.cels), ...row.library]) {
       check(object(cel) && Array.isArray(cel.strokes))
+      validateStrip(cel.strip)
       if (cel.art !== undefined)
         check(Array.isArray(cel.art) && parts.includes(cel.art[0]) && integer(cel.art[1], 1, 48))
       if (cel.image !== undefined) {
@@ -305,6 +373,7 @@ export function parseProject(text) {
         if (s.swatch !== undefined) check(swatches.has(s.swatch))
         if (s.plane !== undefined) check(['ink', 'paint'].includes(s.plane))
         if (s.tolerance !== undefined) check(integer(s.tolerance, 0, 255))
+        if (s.gap !== undefined) check(s.tool === 'fill' && integer(s.gap, 0, 20))
         check(Array.isArray(s.points) && s.points.length > 0)
         points += s.points.length
         check(points <= 1500000, 'Project exceeds the point limit.')
@@ -320,5 +389,6 @@ export function parseProject(text) {
     }
   }
   validateRigs(p)
+  validateEffects(p)
   return p
 }

@@ -1,11 +1,11 @@
-import { audioWindow, frameSample, sampleRate } from './audio.js'
+import { mixWindow, mixChannels, frameSample, sampleRate } from './audio.js'
 
 // Keep the encoder running across the entire shot. Flushing each batch would
 // insert a fresh Opus delay between batches and shift the dialogue over time.
 export async function encodeOpus(project, signal, progress) {
-  const { audio, length, fps } = project
+  const { length, fps } = project
   const samples = frameSample(length + 1, fps)
-  const channels = audio.channels
+  const channels = mixChannels(project)
   const config = {
     codec: 'opus',
     sampleRate,
@@ -52,7 +52,7 @@ export async function encodeOpus(project, signal, progress) {
         numberOfChannels: channels,
         numberOfFrames: count,
         timestamp: Math.round((i * 1e6) / sampleRate),
-        data: audioWindow(audio, i, count)
+        data: mixWindow(project, i, count, channels)
       })
       try {
         encoder.encode(frame)

@@ -1,6 +1,9 @@
 import { drawing, frames, heldAt, clamp } from './model.js'
 import { celBounds, displayMatrix } from './drawing.js'
 import { drawPart } from './scene.js'
+import { renderGroups } from './effects.js'
+import { groupOpacity } from './rig.js'
+import { closeGaps } from './finish.js'
 
 const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
 const images = new Map()
@@ -60,7 +63,7 @@ export async function importImage(file, project, original = false) {
   return original ? { image: c.toDataURL(), width: w, height: h } : { image: c.toDataURL() }
 }
 
-function flood(g, x, y, color, opacity, tolerance = 0, outline) {
+function flood(g, x, y, color, opacity, tolerance = 0, outline, gap = 0) {
   const { width: w, height: h } = g.canvas
   if (x < 0 || x >= w || y < 0 || y >= h) return
   const start = Math.floor(y) * w + Math.floor(x)
@@ -74,14 +77,19 @@ function flood(g, x, y, color, opacity, tolerance = 0, outline) {
     .concat(Math.round((255 * opacity) / 100))
   const stack = new Uint32Array(w * h),
     seen = new Uint8Array(w * h)
+  function blocked(i) {
+    const off = i * 4
+    if (edges && edges[off + 3] >= 96) return true
+    for (let j = 0; j < 4; j++) if (Math.abs(data[off + j] - sample[j]) > tolerance) return true
+    return false
+  }
+  const fence = gap ? closeGaps(w, h, gap, blocked) : null
   let top = 0
   function visit(i) {
     if (seen[i]) return
     seen[i] = 1
-    const off = i * 4
-    if (edges && edges[off + 3] >= 96) return
-    for (let j = 0; j < 4; j++) if (Math.abs(data[off + j] - sample[j]) > tolerance) return
-    data.set(dest, off)
+    if (fence?.[i] || blocked(i)) return
+    data.set(dest, i * 4)
     stack[top++] = i
   }
   visit(start)
@@ -101,7 +109,7 @@ function stroke(g, s, palette, outline, offset) {
   const [x, y, p] = points[0],
     [u, v] = points.at(-1)
   if (tool === 'fill')
-    return flood(g, x - offset.left, y - offset.top, color, opacity, s.tolerance, outline)
+    return flood(g, x - offset.left, y - offset.top, color, opacity, s.tolerance, outline, s.gap)
   g.save()
   g.translate(-offset.left, -offset.top)
   g.beginPath()
@@ -219,6 +227,8 @@ function buffer(name, w, h) {
 
 function composite(g, p, i, f, options, tint = null, asMask = false) {
   const layer = p.layers[i]
+  const inherited = asMask ? 1 : groupOpacity(p, i)
+  if (!inherited) return
   const { index, ink, pose, camera, edit } = options
   const active = i === index && !tint && !asMask
   const cel = active && edit ? edit : drawing(layer, f)
@@ -246,7 +256,7 @@ function composite(g, p, i, f, options, tint = null, asMask = false) {
   const dest = maskIndex === -1 ? g : buffer('clipped', p.width, p.height)
   g.save()
   if (!asMask) g.globalCompositeOperation = layer.blend
-  g.globalAlpha = clamp(layer.opacity / 100, 0, 1) * (tint ? 0.3 : 1)
+  g.globalAlpha = inherited * clamp(layer.opacity / 100, 0, 1) * (tint ? 0.3 : 1)
   dest.save()
   dest.transform(...displayMatrix(p, i, f, pose ? { index, pose } : null, camera))
   dest.drawImage(image, bounds.left, bounds.top)
@@ -269,16 +279,21 @@ export function paint(g, p, f, options = {}) {
     g.fillStyle = p.background
     g.fillRect(0, 0, p.width, p.height)
   }
-  for (let i = p.layers.length - 1; i >= 0; i--) {
-    const row = p.layers[i]
-    if (!row.visible) continue
-    if (i === options.index && options.onion) {
-      const at = heldAt(row.cels, f)
-      const prev = frames(row.cels).findLast(n => n < at)
-      const next = frames(row.cels).find(n => n > f)
-      if (prev) composite(g, p, i, prev, options, '#ff4956')
-      if (next) composite(g, p, i, next, options, '#27daff')
-    }
-    composite(g, p, i, f, options)
-  }
+  renderGroups(
+    g,
+    p,
+    (g, i) => {
+      const row = p.layers[i]
+      if (!row.visible || (options.include && !options.include(row, i))) return
+      if (i === options.index && options.onion) {
+        const at = heldAt(row.cels, f)
+        const prev = frames(row.cels).findLast(n => n < at)
+        const next = frames(row.cels).find(n => n > f)
+        if (prev) composite(g, p, i, prev, options, '#ff4956')
+        if (next) composite(g, p, i, next, options, '#27daff')
+      }
+      composite(g, p, i, f, options)
+    },
+    buffer
+  )
 }

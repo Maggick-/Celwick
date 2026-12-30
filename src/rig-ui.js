@@ -1,5 +1,6 @@
 import { drawing, editRow, projectLimit } from './model.js'
 import { raster } from './render.js'
+import { characterPanel } from './character-ui.js'
 import {
   canParent,
   pivotOf,
@@ -16,7 +17,17 @@ import {
 
 // A rig lives on ordinary layers. This panel shares the editor's selection,
 // undo stack, file transport and image cache.
-export function rigPanel({ state, commit, stop, toast, saveFile, loadImages, localPoint }) {
+export function rigPanel({
+  state,
+  commit,
+  stop,
+  toast,
+  saveFile,
+  loadImages,
+  localPoint,
+  scenePoint,
+  redraw
+}) {
   const get = id => document.getElementById(id)
   const panel = get('rigPanel'),
     input = get('openRig'),
@@ -60,6 +71,7 @@ export function rigPanel({ state, commit, stop, toast, saveFile, loadImages, loc
       </div>
       <p>Includes this layer and its children. Timing stays in frames.</p>
     </section>`
+  const character = characterPanel({ state, commit, stop, toast, scenePoint, redraw })
   const parent = get('rigParent'),
     label = get('rigLabel'),
     list = get('rigList'),
@@ -151,6 +163,7 @@ export function rigPanel({ state, commit, stop, toast, saveFile, loadImages, loc
       mode(false)
       return
     }
+    character.refresh(p, index, frame)
     const cel = drawing(row, frame)
     if (!panel.hidden) thumbnailStrip(row, p, cel)
     if (row !== previousLayer || panel.hidden) mode(false)
@@ -295,5 +308,5 @@ export function rigPanel({ state, commit, stop, toast, saveFile, loadImages, loc
       toast(error.message)
     }
   }
-  return { refresh }
+  return { refresh, draw: character.draw }
 }

@@ -11,6 +11,8 @@
     <link rel="icon" href="mark.svg" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="sequence.css" />
+    <link rel="stylesheet" href="finish.css" />
     <link rel="stylesheet" href="rig.css" />
     <link rel="stylesheet" href="timing.css" />
     <link rel="stylesheet" href="audio.css" />
@@ -21,7 +23,8 @@
       <div class="brand"><img src="mark.svg" alt="" />Celwick</div>
       <nav id="menuBar">
         <button data-menu="File">File</button><button data-menu="Edit">Edit</button
-        ><button data-menu="View">View</button><button data-menu="Help">Help</button>
+        ><button data-menu="View">View</button><button data-action="sequence">Sequence</button
+        ><button data-menu="Help">Help</button>
       </nav>
       <button id="project" data-action="settings" title="Scene settings">
         <span id="title"></span><i data-icon="down"></i>
@@ -110,6 +113,7 @@
       <div id="rigPanel" hidden></div>
       <section id="effects" hidden>
         <div class="heading"><strong>Compositing</strong></div>
+        <button class="secondary" data-action="groupFx" id="fxOpen">Effect groups…</button>
         <label class="field">Blend mode<select id="blend"></select></label>
         <label class="field">Alpha mask<select id="mask"></select></label>
         <label class="check"><input type="checkbox" id="invert" />Invert mask</label>
@@ -194,7 +198,17 @@
           </div>
           <div id="pose"></div>
           <label class="field"
+            >Timing channel<select id="channel">
+              <option value="">Shared</option>
+              <option value="x">X position</option>
+              <option value="y">Y position</option>
+              <option value="angle">Rotation</option>
+              <option value="scale">Scale</option>
+            </select></label
+          >
+          <label class="field"
             >Interpolation<select id="ease">
+              <option value="shared" hidden>Use shared timing</option>
               <option value="linear">Linear</option>
               <option value="smooth">Ease in &amp; out</option>
               <option value="hold">Hold</option>
@@ -205,12 +219,21 @@
             id="curve"
             width="480"
             height="210"
-            aria-label="Drag control points to change outgoing timing"
+            tabindex="0"
+            title="Select a handle with 1 or 2, then use arrow keys. Hold Shift for larger steps."
+            aria-label="Curve handles. Press 1 or 2 to choose a handle and arrows to move it."
             hidden
           ></canvas>
           <label class="field" id="arcField"
             >Vertical arc to next key (px)<input type="number" min="-5000" max="5000" id="bend" value="0"
           /></label>
+          <label class="pathControl"><input type="checkbox" id="showPath" />Show motion path</label>
+          <label class="field" id="pathMode" hidden
+            >Path space<select id="pathSpace">
+              <option value="world">World</option>
+              <option value="screen">Screen</option>
+            </select></label
+          >
           <p id="motionHint"></p>
         </div>
         <div id="panOptions" hidden>

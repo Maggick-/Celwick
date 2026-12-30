@@ -28,29 +28,57 @@ export function holdAt(row, frame, length) {
   return { start, end, duration: end - start + 1 }
 }
 
-// The preview and commit run identical checks. A destination may be occupied by
-// another selected key because every selected key moves simultaneously.
+// A range can span several adjacent layers. The original starting lane
+// stays active during a move so selection and keyboard nudging are stable.
+export function rangeTracks(range) {
+  const layers = range.layers ?? [range.layer]
+  if (
+    !Array.isArray(layers) ||
+    !layers.includes(range.layer) ||
+    !layers.every(Number.isInteger) ||
+    new Set(layers).size !== layers.length ||
+    (layers.includes(-1) && layers.length > 1)
+  )
+    throw Error('Select valid layers.')
+  const tracks = range.track === 'cels' && range.motion ? ['cels', 'keys'] : [range.track]
+  return layers.flatMap(layer => tracks.map(track => ({ layer, track })))
+}
+
+// Validate every selected track before moving a single key. Empty tracks are
+// allowed inside a rectangle but never permit a lock or a collision to slip by.
 export function planMove(project, range, delta) {
-  const { layer, track, start, end } = range
-  const keys = editable(project, layer, track)[track]
+  const { start, end } = range
   if (
     start > end ||
     !inside(project, start) ||
     !inside(project, end) ||
     !inside(project, start + delta) ||
     !inside(project, end + delta)
-  ) {
+  )
     throw Error('The selection would extend outside the scene.')
-  }
-  const starts = frames(keys).filter(n => n >= start && n <= end)
-  if (!starts.length) throw Error('Select at least one drawing or motion key.')
-  for (const n of starts) {
-    const target = n + delta
-    if ((target < start || target > end) && keys[target]) {
-      throw Error('Frame ' + target + ' already contains a ' + (track === 'keys' ? 'motion key.' : 'cel.'))
+  const plans = rangeTracks(range).map(({ layer, track }) => {
+    const row = editable(project, layer, track)
+    const keys = row[track]
+    const starts = frames(keys).filter(n => n >= start && n <= end)
+    for (const n of starts) {
+      const target = n + delta
+      if ((target < start || target > end) && keys[target])
+        throw Error(
+          (row.name || 'Camera') +
+            ' · Frame ' +
+            target +
+            ' already contains a ' +
+            (track === 'keys' ? 'motion key.' : 'cel.')
+        )
     }
+    return { layer, track, starts }
+  })
+  if (!plans.some(plan => plan.starts.length)) throw Error('Select at least one drawing or motion key.')
+  return {
+    plans,
+    starts: plans[0].starts,
+    destination: { ...range, start: start + delta, end: end + delta }
   }
-  return { starts, destination: selection(layer, track, start + delta, end + delta) }
 }
 
 function replaceTrack(project, layer, track, data) {
@@ -62,14 +90,17 @@ function replaceTrack(project, layer, track, data) {
 }
 
 export function moveRange(project, range, delta) {
-  const { starts, destination } = planMove(project, range, delta)
+  const { plans, destination } = planMove(project, range, delta)
   if (!delta) return { project, destination }
-  const { layer, track } = range
-  const previous = source(project, layer)[track]
-  const next = { ...previous }
-  for (const n of starts) delete next[n]
-  for (const n of starts) next[n + delta] = previous[n]
-  return { project: replaceTrack(project, layer, track, next), destination }
+  for (const { layer, track, starts } of plans) {
+    if (!starts.length) continue
+    const previous = source(project, layer)[track]
+    const next = { ...previous }
+    for (const n of starts) delete next[n]
+    for (const n of starts) next[n + delta] = previous[n]
+    project = replaceTrack(project, layer, track, next)
+  }
+  return { project, destination }
 }
 
 // A step starts from the displayed drawing and stops on the new exposure.

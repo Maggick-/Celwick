@@ -1,7 +1,7 @@
 {
   "name": "celwick",
   "productName": "Celwick",
-  "version": "0.5.0",
+  "version": "1.0.0-rc.1",
   "description": "An open-source desktop studio for 2D animation.",
   "author": "Celwick contributors",
   "license": "MIT",
@@ -17,7 +17,10 @@
     "test": "node --test",
     "test:desktop": "node --test e2e/desktop.js",
     "test:editor": "node --test e2e/editor.js",
-    "test:studio": "node --test --test-concurrency=2 e2e/editor.js e2e/timing.js e2e/rig.js e2e/audio.js e2e/drawing.js e2e/ravine.js",
+    "test:studio": "node --test --test-concurrency=2 e2e/editor.js e2e/timing.js e2e/rig.js e2e/audio.js e2e/drawing.js e2e/ravine.js e2e/performance.js e2e/character.js e2e/finish.js e2e/sequence.js e2e/workspace.js",
+    "profile": "node scripts/profile.js",
+    "package:installer": "node scripts/installer.js",
+    "package:windows-zip": "node scripts/windows-zip.js",
     "format": "prettier --write src desktop scripts test e2e",
     "package:mac-preview": "node scripts/mac-preview.js",
     "package": "node scripts/package.js"

@@ -1,6 +1,17 @@
-# Celwick 0.5 feature inventory
+# Celwick 1.0 candidate feature inventory
 
-This inventory covers the controls in the desktop preview. The [roadmap](../ROADMAP.md) lists the acceptance exercises and next milestones. [Research notes](RESEARCH.md) explain the proposals and their sources.
+This inventory covers the controls in the desktop candidate. The [roadmap](../ROADMAP.md) lists the acceptance exercises and next milestones. [Research notes](RESEARCH.md) explain the proposals and their sources.
+
+## Choose a workflow
+
+| Goal | Where to start |
+| --- | --- |
+| Revise a performance | [Cue preview, protected exposures, multi-layer retiming and two WAV tracks](PERFORMANCE.md) |
+| Pose a character | [Layer groups, pose presets, two-bone IK, pole points, FK, paths and timing per channel](CHARACTER.md) |
+| Finish artwork | [Point widths, taper, smoothing, simplification, path in-betweens, gap sealing, lighting variants and weighted bend strips](FINISH.md) |
+| Edit a sequence | [Portable boards, notes, shared sources, relinking, effect groups, batch ZIP, OpenRaster and review movies](SEQUENCE.md) |
+| Protect work | **File → Recover a scene…** lists up to ten recent editing sessions. Automatic recovery uses the last stored snapshot. Save named projects separately. |
+| Customize | **Help → Customize shortcuts…** reassigns letter commands and swaps conflicts. **Help → Keyboard shortcuts** reflects the assigned letters. Tab and Enter open menus, then use ↑ and ↓ to navigate. |
 
 ## Make a shot
 
@@ -24,7 +35,7 @@ Each layer has a drawing track of holds and a separate motion track of poses. La
 | --- | --- |
 | Expose a drawing | A drawing holds until the next cel. Drawing inside an ordinary hold splits it. **F7** inserts a blank. **F6** duplicates independently. **Ctrl/⌘ C** and **Ctrl/⌘ V** copy and paste a drawing. Delete removes a cel start when no stroke is selected. |
 | Advance | Step Off edits the current frame. When that frame already starts a cel, F6 tries the following held frame. Step 1, 2 or 4 inserts forward and advances to the new cel. It stops at the final frame and refuses to cross or replace existing cel starts. The toolbar shows the current hold duration. |
-| Retime | Drag a dot or diamond. Shift-drag across a layer to select an inclusive range of drawing starts. Start on a diamond for motion. Drag the selection to preview a move, or use **Alt + ← / →** to nudge. Locked layers, collisions and moves outside the shot are rejected. Escape clears the selection. A range spans one track on one layer. |
+| Retime | Drag a dot or diamond. Shift-drag across a layer to select an inclusive range of drawing starts. Start on a diamond for motion. Drag the selection to preview a move, or use **Alt + ← / →** to nudge. Locked layers, collisions and moves outside the shot are rejected. Escape clears the selection. Extend the drag across layers, Ctrl/⌘-click names for nonadjacent layers, or use **+ Keys** to include motion. |
 | Read the X-sheet | Open **X-sheet** to see the same data vertically. Numbers identify the first occurrence of a drawing, vertical marks show holds, circles show blanks and diamonds show motion. Select a cell to jump to that layer and frame. |
 | Review | **Space** plays or pauses. **L** toggles looping. **← / →** step, Shift steps ten, comma and period jump between drawings, Home and End jump to shot bounds. **N** shows adjacent drawings on the active layer in red and blue. **Shift I**, **Shift O** and **Shift X** set or clear a review range. **½×** slows playback. These settings leave export timing intact. |
 | History | **Ctrl/⌘ Z** undoes and **Ctrl/⌘ Shift Z** redoes. Up to 80 edits are retained in memory. |
@@ -36,7 +47,7 @@ Each layer has a drawing track of holds and a separate motion track of poses. La
 | Animate a layer | **V** moves the selected layer. Set X, Y, uniform scale and rotation. **K** toggles a key. The first later pose creates an initial key at frame 1. Choose Hold, Linear, Ease in & out or Custom Bézier for the outgoing interval. Drag the two handles for time easing. A negative vertical arc lifts a path between keys. |
 | Build a rig | **Rig → Parent layer** attaches a part to another layer. Cycles are rejected. Pick a pivot on the canvas or enter coordinates. Changes preserve the visible pose at the current frame. The parent's later motion applies to the child. |
 | Reuse drawings | In **Rig**, name and save the current drawing. Click one of nine thumbnail shortcuts or press **1–9** with Rig open to link it at the playhead. The list includes the entire library. **Link** propagates edits to every use. **Copy** or **Detach** gives one exposure its own drawing. Removing a library entry keeps placed drawings. |
-| Move a character between shots | **Save rig** writes the selected layer, descendants and drawing libraries to a local rig JSON file. **Add rig** creates fresh IDs and preserves links inside that instance. Vector templates adapt to the target scene. Raster and stock artwork require matching dimensions. Swatches are resolved to colors. Timing is in frames, and the destination may grow to fit. |
+| Move a character between shots | **Save rig** writes the selected layer, descendants and drawing libraries to a local rig JSON file. **Add rig** creates fresh IDs and preserves links inside that instance. Vector templates adapt to the target scene. Raster and stock artwork require matching dimensions. Rigs with variants preserve swatch links. Other rigs resolve swatches to colors. Timing is in frames, and the destination may grow to fit. |
 | Animate the view | **C** or **Camera** selects the camera for dragging and keying. Scale controls zoom and rotation controls roll. A layer's parallax percentage controls response to camera translation. Try 0 for a fixed sky, 100 for the subject and 150 for a nearer plane. |
 | Composite | Normal, Multiply, Screen, Overlay, Darken, Lighten, Soft light, Difference and Add. Alpha masks can be inverted. Preview and export use the same drawing, transformation, camera and compositing functions. |
 
@@ -44,8 +55,8 @@ Each layer has a drawing track of holds and a separate motion track of poses. La
 
 | Task | Controls and behavior |
 | --- | --- |
-| Import sound | **Audio** imports a mono or stereo uncompressed PCM or float WAV as one embedded 48 kHz track. Importing again replaces it as an undoable edit. The waveform follows the frame ruler. Scrub gives short audio cues when seeking. |
-| Sync | Shift-click the waveform to add or remove a marker, or use the marker controls. Navigate between markers, nudge by frames or enter a signed sample offset. A positive offset delays playback. Mute, remove and undo are supported. Playback follows the audio clock when sound is active. Mouth swaps are manual. |
-| Save | **Ctrl/⌘ S** writes a version 2 `.celwick` project. Version 1 files migrate on open. Save a new copy to keep the old format. Repeated PNGs share one media entry. The last local draft can recover after an interruption. Save separate project files for all shots you want to retain. |
-| Deliver | PNG exports the current frame. ZIP contains the full numbered PNG sequence. Both preserve transparency. WebM exports the entire shot on white with optional Opus audio and VP9 or VP8 video. The encoder must be available. Export supports cancellation. |
-| Limits | 1–480 frames, 1–60 fps, 48 layers, 64–2,560 pixels per canvas side. Full-size backgrounds can be up to 8,192 pixels per side and 16 megapixels total. Allow up to 48 megapixels of imported images, 24 MiB decoded PCM, 32 MiB per project and 128 MiB per export. Media encoding and other data count toward the project limit. |
+| Import sound | **Audio** imports a mono or stereo uncompressed PCM or float WAV into an embedded 48 kHz lane. Choose **+ WAV** to add a second. Importing again replaces the selected lane in one undoable edit. The waveform follows the frame ruler. Scrub gives short audio cues when seeking. |
+| Sync | Shift-click the waveform to add or remove a marker, or use the marker controls. Navigate between markers, nudge by frames or enter a signed sample offset. A positive offset delays playback. Mute, remove and undo are supported. Playback follows the audio clock when sound is active. Map CSV, JSON or Rhubarb timing to drawings with **Cues…**. **Pin** protects a hold from imports. |
+| Save | **Ctrl/⌘ S** writes a version 3 `.celwick` project. Version 1 and 2 files migrate on open. Save a new copy to keep the old format. Repeated PNGs share one media entry. The last local draft can recover after an interruption. Save separate project files for all shots you want to retain. |
+| Deliver | PNG exports the current frame. OpenRaster exports it with raster layers. ZIP contains the full numbered PNG sequence. Both preserve transparency. WebM exports the entire shot on white with optional Opus audio and VP9 or VP8 video. The encoder must be available. Export supports cancellation. |
+| Limits | 1–480 frames, 1–60 fps, 48 layers, 64–2,560 pixels per canvas side. Full-size backgrounds can be up to 8,192 pixels per side and 16 megapixels total. Allow up to 48 megapixels of imported images, 24 MiB decoded PCM per lane and 32 MiB per project. Desktop PNG ZIP supports just under 4 GiB. Other exports support 128 MiB. Media encoding and other data count toward the project limit. |

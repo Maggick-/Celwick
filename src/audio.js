@@ -1,4 +1,4 @@
-// One embedded, interleaved signed 16-bit PCM stream. A positive offset delays
+// Two embedded, interleaved signed 16-bit PCM streams. A positive offset delays
 // the first sample. Markers are attached to picture frames, independent of sound.
 export const sampleRate = 48_000
 const maxPcm = 24 * 1024 * 1024
@@ -6,7 +6,13 @@ const offsetLimit = sampleRate * 480
 const clamp = (x, min, max) => Math.max(min, Math.min(x, max))
 export const frameSample = (frame, fps) => Math.round(((frame - 1) * sampleRate) / fps)
 
-export function validateAudio({ audio, length }) {
+export function validateAudio({ audio, audio2, length }) {
+  if (audio2 != null && audio == null) throw Error('Invalid secondary audio track.')
+  validateTrack(audio, length)
+  validateTrack(audio2, length)
+}
+
+function validateTrack(audio, length) {
   if (audio == null) return
   const { name, pcm, channels, offset, muted, markers } = audio
   const check = ok => {
@@ -14,6 +20,7 @@ export function validateAudio({ audio, length }) {
   }
   check(typeof name === 'string' && name.trim().length && name.length <= 80)
   check(channels === 1 || channels === 2)
+  check(audio.gain === undefined || (Number.isFinite(audio.gain) && audio.gain >= 0 && audio.gain <= 2))
   check(typeof pcm === 'string' && pcm.length > 0 && pcm.length <= (maxPcm * 4) / 3)
   check(pcm.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(pcm))
   const bytes = (pcm.length * 3) / 4 - (pcm.endsWith('==') ? 2 : pcm.endsWith('=') ? 1 : 0)
@@ -112,15 +119,18 @@ export async function importWav(file) {
   }
 }
 
-let cached
+const cached = []
 function samples(track) {
-  if (cached?.pcm !== track.pcm) {
+  let entry = cached.find(a => a.pcm === track.pcm)
+  if (!entry) {
     const bytes = Uint8Array.fromBase64
       ? Uint8Array.fromBase64(track.pcm)
       : Uint8Array.from(atob(track.pcm), c => c.charCodeAt(0))
-    cached = { pcm: track.pcm, data: new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2) }
+    entry = { pcm: track.pcm, data: new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2) }
+    cached.unshift(entry)
+    if (cached.length > 2) cached.pop()
   }
-  return cached.data
+  return entry.data
 }
 
 // Read a timeline interval with exact silence before and after the recording.
@@ -132,6 +142,47 @@ export function audioWindow(track, start, length) {
   const left = Math.max(0, first),
     right = Math.min(data.length, first + out.length)
   if (left < right) out.set(data.subarray(left, right), left - first)
+  return out
+}
+
+const audible = project => [project.audio, project.audio2].filter(a => a && !a.muted)
+export const hasSound = project => audible(project).length > 0
+export const mixChannels = project => Math.max(1, ...audible(project).map(a => a.channels))
+
+// Mix in small sample windows. Accumulate both lanes at full precision before
+// rounding and saturating. A mono recording is centered in stereo exports.
+export function mixWindow(project, start, length, channels = mixChannels(project)) {
+  if (![1, 2].includes(channels)) throw Error('Invalid channel count.')
+  const tracks = audible(project)
+  if (tracks.length === 1 && tracks[0].channels === channels && (tracks[0].gain ?? 1) === 1)
+    return audioWindow(tracks[0], start, length)
+  // A review reel may request a whole shot in one call. Accumulate each pair
+  // in registers so there is no extra full-length floating point buffer.
+  const inputs = tracks.map(track => ({
+    data: samples(track),
+    stride: track.channels,
+    gain: track.gain ?? 1,
+    offset: (start - track.offset) * track.channels
+  }))
+  const out = new Int16Array(length * channels)
+  if (!inputs.length) return out
+  const integer = x => clamp(Math.round(x), -32768, 32767)
+  for (let i = 0; i < length; i++) {
+    let left = 0,
+      right = 0
+    for (let k = 0; k < inputs.length; k++) {
+      const { data, stride, offset, gain } = inputs[k]
+      const pos = offset + i * stride
+      if (pos < 0 || pos >= data.length) continue
+      left += gain * data[pos]
+      right += gain * data[pos + stride - 1]
+    }
+    if (channels === 1) out[i] = integer((left + right) / 2)
+    else {
+      out[i * 2] = integer(left)
+      out[i * 2 + 1] = integer(right)
+    }
+  }
   return out
 }
 
@@ -152,43 +203,60 @@ function envelope(track) {
 // Schedule from the Web Audio clock. Each loop starts at an absolute sample
 // time, even if the UI was busy and a playback tick arrived late.
 export function soundClock(report) {
-  let context, sound, pcm, timer, epoch, speed
+  let context, timer, epoch, speed
+  let buffers = []
   const sources = new Set()
   function prepare(track) {
     context ??= new AudioContext({ latencyHint: 'interactive' })
     if (context.state === 'suspended') context.resume().catch(e => report(e.message))
-    if (track.pcm === pcm && sound.numberOfChannels === track.channels) return
+    const found = buffers.find(b => b.pcm === track.pcm && b.sound.numberOfChannels === track.channels)
+    if (found) return found.sound
     const data = samples(track)
-    sound = context.createBuffer(track.channels, data.length / track.channels, sampleRate)
+    const sound = context.createBuffer(track.channels, data.length / track.channels, sampleRate)
     for (let ch = 0; ch < track.channels; ch++) {
       const dest = sound.getChannelData(ch)
       for (let i = 0; i < dest.length; i++) dest[i] = data[i * track.channels + ch] / 32768
     }
-    pcm = track.pcm
+    buffers.unshift({ pcm: track.pcm, sound })
+    if (buffers.length > 2) buffers.pop()
+    return sound
   }
+  const prepareLanes = project =>
+    audible(project).map(track => ({
+      sound: prepare(track),
+      offset: track.offset / sampleRate,
+      gain: track.gain ?? 1
+    }))
   function stop() {
     clearInterval(timer)
     epoch = undefined
     for (const source of sources) source.stop()
     sources.clear()
   }
-  function segment(when, from, until, rate, offset) {
+  function segment(when, from, until, rate, { offset, sound, gain }) {
     const begin = Math.max(from, offset)
     const end = Math.min(until, offset + sound.duration)
     if (end <= begin) return
     const source = context.createBufferSource()
     source.buffer = sound
     source.playbackRate.value = rate
-    source.connect(context.destination)
+    if (gain === 1) source.connect(context.destination)
+    else {
+      const node = context.createGain()
+      node.gain.value = gain
+      source.connect(node)
+      node.connect(context.destination)
+    }
     source.onended = () => sources.delete(source)
     source.start(when + (begin - from) / rate, begin - offset, end - begin)
     sources.add(source)
   }
-  function start({ audio, length, fps }, { origin, first = 1, last = length, loop, speed: rate = 1 }) {
+  function start(project, { origin, first = 1, last = project.length, loop, speed: rate = 1 }) {
     stop()
-    if (!audio || audio.muted) return
+    const { fps } = project
     try {
-      prepare(audio)
+      const lanes = prepareLanes(project)
+      if (!lanes.length) return
       speed = rate
       epoch = context.currentTime
       const initial = (origin - 1) / fps
@@ -203,7 +271,7 @@ export function soundClock(report) {
           const at = pass ? right - initial + (pass - 1) * duration : 0
           if (at > now + 0.6) break
           const late = Math.max(0, now - at)
-          segment(epoch + (at + late) / speed, from + late, right, speed, audio.offset / sampleRate)
+          for (const lane of lanes) segment(epoch + (at + late) / speed, from + late, right, speed, lane)
           if (!loop) break
           pass++
         }
@@ -220,64 +288,76 @@ export function soundClock(report) {
     const latency = (context.baseLatency || 0) + (context.outputLatency || 0)
     return Math.max(0, context.currentTime - epoch - latency) * speed
   }
-  function scrub({ audio, fps }, frame) {
-    if (!audio || audio.muted || epoch !== undefined) return
+  function scrub(project, frame) {
+    if (!hasSound(project) || epoch !== undefined) return
     stop()
     try {
-      prepare(audio)
-      const t = (frame - 1) / fps
-      segment(context.currentTime, t, t + 0.08, 1, audio.offset / sampleRate)
+      const lanes = prepareLanes(project)
+      const t = (frame - 1) / project.fps,
+        now = context.currentTime
+      for (const lane of lanes) segment(now, t, t + 0.08, 1, lane)
     } catch (err) {
       report(err.message)
     }
   }
-  return { start, elapsed, stop, scrub }
+  return {
+    start,
+    elapsed,
+    stop,
+    scrub,
+    clearBuffers: () => {
+      buffers = []
+    }
+  }
 }
 
 export function audioTrack({ commit, seek, stop, toast }) {
   const bar = document.getElementById('audioBar')
   const clock = soundClock(toast)
   bar.hidden = true
-  bar.innerHTML = [
-    '<div class="audioTools">',
-    '<span class="audioName"></span>',
-    '<button id="audioMute">Mute</button>',
-    '<label title="Hear a short sample as you move between frames"><input type="checkbox" id="audioScrub" checked>Scrub</label>',
-    '<button id="audioPrev" title="Previous marker" aria-label="Previous marker">‹</button>',
-    '<button id="audioMark">+ Marker</button>',
-    '<button id="audioNext" title="Next marker" aria-label="Next marker">›</button>',
-    '<label for="audioOffset">Offset</label>',
-    '<button id="audioEarlier" title="Move audio one frame earlier">−1f</button>',
-    '<input id="audioOffset" aria-label="Audio offset in samples" type="number" step="1" value="0">',
-    '<button id="audioLater" title="Move audio one frame later">+1f</button>',
-    '<span class="audioUnits">samples</span>',
-    '<button id="audioRemove" title="Remove audio and markers">Remove</button></div>',
-    '<div class="audioRow"><span class="audioInfo"></span>',
-    '<div class="audioLane" title="Drag to scrub · Shift-click to toggle a marker">',
-    '<canvas aria-label="Audio waveform"></canvas><div class="audioCursor"></div></div></div>'
-  ].join('')
+  bar.innerHTML = `
+    <div class="audioTools">
+      <span class="audioName"></span>
+      <button id="audioAdd" title="Import a second WAV file">+ WAV</button>
+      <button id="audioMute">Mute</button>
+      <label>Gain <input id="audioGain" type="number" min="0" max="200" step="1" aria-label="Track gain in percent">%</label>
+      <label title="Hear a short sample as you move between frames"><input type="checkbox" id="audioScrub" checked>Scrub</label>
+      <button id="audioPrev" title="Previous marker" aria-label="Previous marker">‹</button>
+      <button id="audioMark">+ Marker</button>
+      <button id="audioNext" title="Next marker" aria-label="Next marker">›</button>
+      <label for="audioOffset">Offset</label>
+      <button id="audioEarlier" title="Move audio one frame earlier">−1f</button>
+      <input id="audioOffset" aria-label="Audio offset in samples" type="number" step="1" value="0">
+      <button id="audioLater" title="Move audio one frame later">+1f</button>
+      <span class="audioUnits">samples</span>
+      <button id="audioRemove" title="Remove selected audio and its markers">Remove</button>
+    </div>`
   const $ = selector => bar.querySelector(selector)
-  const canvas = $('canvas'),
-    lane = $('.audioLane'),
-    cursor = $('.audioCursor')
-  let project, frame, layout, peaks, drag
+  const file = document.getElementById('openAudio')
+  let project,
+    frame,
+    layout,
+    active = 'audio',
+    adding = false
+  const rows = new Map()
+  const track = () => project[active]
   function edit(patch) {
     stop()
-    commit({ ...project, audio: { ...project.audio, ...patch } })
+    commit({ ...project, [active]: { ...track(), ...patch } })
   }
   function offset(samples) {
     const value = clamp(Math.round(samples), -offsetLimit, offsetLimit)
-    if (Number.isFinite(value) && value !== project.audio.offset) edit({ offset: value })
-    $('#audioOffset').value = project.audio.offset
+    if (Number.isFinite(value) && value !== track().offset) edit({ offset: value })
+    $('#audioOffset').value = track().offset
   }
   function toggle(n) {
-    const markers = project.audio.markers
+    const markers = track().markers
     edit({
       markers: markers.includes(n) ? markers.filter(v => v !== n) : [...markers, n].sort((a, b) => a - b)
     })
   }
-  const prev = () => project.audio.markers.findLast(n => n < frame)
-  const next = () => project.audio.markers.find(n => n > frame)
+  const prev = () => track().markers.findLast(n => n < frame)
+  const next = () => track().markers.find(n => n > frame)
   $('#audioMark').onclick = () => toggle(frame)
   $('#audioPrev').onclick = () => {
     stop()
@@ -287,22 +367,41 @@ export function audioTrack({ commit, seek, stop, toast }) {
     stop()
     seek(next())
   }
-  $('#audioMute').onclick = () => edit({ muted: !project.audio.muted })
+  $('#audioMute').onclick = () => edit({ muted: !track().muted })
   $('#audioScrub').onchange = () => stop()
-  $('#audioEarlier').onclick = () => offset(project.audio.offset - sampleRate / project.fps)
-  $('#audioLater').onclick = () => offset(project.audio.offset + sampleRate / project.fps)
+  $('#audioEarlier').onclick = () => offset(track().offset - sampleRate / project.fps)
+  $('#audioLater').onclick = () => offset(track().offset + sampleRate / project.fps)
   $('#audioOffset').onchange = e => offset(e.target.valueAsNumber)
+  $('#audioGain').onchange = e => {
+    const value = e.target.valueAsNumber
+    if (Number.isFinite(value)) edit({ gain: clamp(value, 0, 200) / 100 })
+    else e.target.value = (track().gain ?? 1) * 100
+  }
   $('#audioRemove').onclick = () => {
     stop()
-    commit({ ...project, audio: null })
+    const audio = active === 'audio' ? (project.audio2 ?? null) : project.audio
+    commit({ ...project, audio, audio2: null })
     toast('Audio removed. Undo to restore it.')
+  }
+  $('#audioAdd').onclick = () => {
+    stop()
+    adding = true
+    file.click()
+  }
+  file.addEventListener('cancel', () => {
+    adding = false
+  })
+  function importTarget() {
+    const target = adding && project.audio && !project.audio2 ? 'audio2' : active
+    adding = false
+    return target
   }
   function position() {
     if (!layout || !project?.audio) return
-    cursor.style.left = (frame - 0.5) * layout.step - layout.scrollLeft + 'px'
+    for (const { cursor } of rows.values())
+      cursor.style.left = (frame - 0.5) * layout.step - layout.scrollLeft + 'px'
   }
-  function draw() {
-    if (!project?.audio || !layout) return
+  function drawLane({ canvas, lane, peaks }, track) {
     const { step, scrollLeft, offset, width } = layout
     const w = Math.max(1, Math.min(width - offset, step * project.length - scrollLeft))
     const h = lane.clientHeight || 26
@@ -312,7 +411,6 @@ export function audioTrack({ commit, seek, stop, toast }) {
     canvas.height = Math.ceil(h * devicePixelRatio)
     const g = canvas.getContext('2d')
     g.scale(devicePixelRatio, devicePixelRatio)
-    const track = project.audio
     const samplesPerPixel = sampleRate / (project.fps * step)
     const start = track.offset / samplesPerPixel - scrollLeft
     const end = start + samples(track).length / track.channels / samplesPerPixel
@@ -326,7 +424,7 @@ export function audioTrack({ commit, seek, stop, toast }) {
       const last = Math.min(peaks.length, Math.ceil(((x + 1 - start) * samplesPerPixel) / 32))
       let level = 0
       for (let i = first; i < last; i++) level = Math.max(level, peaks[i])
-      const height = Math.max(1, Math.sqrt(level) * (h - 2))
+      const height = Math.max(1, Math.sqrt(Math.min(1, level * (track.gain ?? 1))) * (h - 2))
       g.fillRect(x, (h - height) / 2, 1, height)
     }
     g.fillStyle = '#ff9d83'
@@ -339,12 +437,16 @@ export function audioTrack({ commit, seek, stop, toast }) {
       g.lineTo(x, 7)
       g.fill()
     }
+  }
+  function draw() {
+    if (!layout || !project?.audio) return
+    for (const [key, row] of rows) drawLane(row, project[key])
     position()
   }
   function playhead(n) {
     frame = n
     if (!project?.audio) return
-    const marked = project.audio.markers.includes(n)
+    const marked = track().markers.includes(n)
     $('#audioMark').textContent = marked ? '− Marker' : '+ Marker'
     $('#audioMark').title = (marked ? 'Remove' : 'Add') + ' marker at frame ' + n
     $('#audioMark').classList.toggle('active', marked)
@@ -352,52 +454,97 @@ export function audioTrack({ commit, seek, stop, toast }) {
     $('#audioNext').disabled = !next()
     position()
   }
+  function controls() {
+    const t = track()
+    for (const [key, { info }] of rows) info.setAttribute('aria-pressed', String(active === key))
+    $('#audioAdd').hidden = !!project.audio2
+    $('.audioName').textContent = $('.audioName').title = t.name
+    $('#audioMute').textContent = t.muted ? 'Unmute' : 'Mute'
+    $('#audioMute').classList.toggle('active', t.muted)
+    $('#audioGain').value = Number(((t.gain ?? 1) * 100).toFixed(2))
+    $('#audioOffset').value = t.offset
+    $('#audioOffset').title = 'Offset in samples at 48 kHz · ' + (t.offset / 48).toFixed(2) + ' ms'
+    playhead(frame)
+  }
+  function createLane(key) {
+    const row = document.createElement('div')
+    row.className = 'audioRow'
+    row.dataset.sound = key
+    row.innerHTML = `<button class="audioInfo"></button>
+      <div class="audioLane" title="Drag to scrub · Shift-click to toggle a marker">
+      <canvas aria-label="Audio waveform"></canvas><div class="audioCursor"></div></div>`
+    bar.append(row)
+    const canvas = row.querySelector('canvas'),
+      lane = row.querySelector('.audioLane'),
+      info = row.querySelector('.audioInfo'),
+      cursor = row.querySelector('.audioCursor')
+    const choose = () => {
+      stop()
+      active = key
+      controls()
+    }
+    info.onclick = choose
+    let drag
+    function frameAt(e) {
+      const x = e.clientX - canvas.getBoundingClientRect().left + layout.scrollLeft
+      return clamp(Math.floor(x / layout.step) + 1, 1, project.length)
+    }
+    lane.onpointerdown = e => {
+      if (e.button || !layout) return
+      e.preventDefault()
+      choose()
+      if (e.shiftKey) return toggle(frameAt(e))
+      drag = e.pointerId
+      lane.setPointerCapture(drag)
+      seek(frameAt(e))
+    }
+    lane.onpointermove = e => {
+      if (e.pointerId === drag && frameAt(e) !== frame) seek(frameAt(e))
+    }
+    lane.onlostpointercapture = () => {
+      drag = undefined
+    }
+    return { row, canvas, lane, info, cursor }
+  }
   function refresh(p, f) {
-    const before = project?.audio
+    const before = project
     project = p
-    const track = p.audio
-    bar.hidden = !track
-    if (!track) {
-      peaks = cached = undefined
+    frame = f
+    if (!p.audio2) active = 'audio'
+    if (p.audio2 && !before?.audio2) active = 'audio2'
+    bar.hidden = !p.audio
+    for (const key of ['audio', 'audio2']) {
+      const t = p[key]
+      if (!t) {
+        rows.get(key)?.row.remove()
+        rows.delete(key)
+        continue
+      }
+      if (!rows.has(key)) rows.set(key, createLane(key))
+      const item = rows.get(key)
+      if (t.pcm !== before?.[key]?.pcm || t.channels !== before?.[key]?.channels) item.peaks = envelope(t)
+      const seconds = samples(t).length / t.channels / sampleRate
+      const details = (t.channels === 1 ? 'Mono' : 'Stereo') + ' · ' + seconds.toFixed(2) + ' s'
+      const display = p.audio2
+        ? (key === 'audio' ? '1' : '2') + ' · ' + (t.muted ? 'Muted · ' : '') + t.name
+        : details
+      item.info.textContent = display
+      item.info.title = 'Select ' + t.name + ' · ' + details + ' · 48 kHz · 16-bit PCM'
+    }
+    if (!p.audio) {
+      cached.length = 0
+      clock.clearBuffers()
       return
     }
-    if (track.pcm !== before?.pcm || track.channels !== before.channels) peaks = envelope(track)
-    const seconds = samples(track).length / track.channels / sampleRate
-    $('.audioName').textContent = $('.audioName').title = track.name
-    $('.audioInfo').textContent =
-      (track.channels === 1 ? 'Mono' : 'Stereo') + ' · ' + seconds.toFixed(2) + ' s'
-    $('.audioInfo').title = '48 kHz · 16-bit PCM'
-    $('#audioMute').textContent = track.muted ? 'Unmute' : 'Mute'
-    $('#audioMute').classList.toggle('active', track.muted)
-    $('#audioOffset').value = track.offset
-    $('#audioOffset').title = 'Offset in samples at 48 kHz · ' + (track.offset / 48).toFixed(2) + ' ms'
-    playhead(f)
+    controls()
     draw()
-  }
-  function frameAt(e) {
-    const x = e.clientX - canvas.getBoundingClientRect().left + layout.scrollLeft
-    return clamp(Math.floor(x / layout.step) + 1, 1, project.length)
-  }
-  lane.onpointerdown = e => {
-    if (e.button || !layout) return
-    e.preventDefault()
-    stop()
-    if (e.shiftKey) return toggle(frameAt(e))
-    drag = e.pointerId
-    lane.setPointerCapture(drag)
-    seek(frameAt(e))
-  }
-  lane.onpointermove = e => {
-    if (e.pointerId === drag && frameAt(e) !== frame) seek(frameAt(e))
-  }
-  lane.onlostpointercapture = () => {
-    drag = undefined
   }
   document.getElementById('tracks').addEventListener('timinglayout', e => {
     layout = e.detail
     draw()
   })
   return {
+    importTarget,
     refresh,
     playhead,
     start: options => clock.start(project, options),

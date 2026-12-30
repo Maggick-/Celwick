@@ -1,6 +1,8 @@
+import { keyHint } from './workspace.js'
 import { icon } from './icons.js'
 import { createProject, resize } from './model.js'
-import { exportScene } from './export.js'
+import { deliver } from './export.js'
+import { hasSound } from './audio.js'
 import { saveFile } from './storage.js'
 import { paint } from './render.js'
 
@@ -126,11 +128,11 @@ export async function exportDialog(project, frame) {
     'Export scene',
     '<label class="field">Format<select name="format"><option value="webm">WebM video</option><option value="zip">PNG sequence · ZIP</option><option value="png">PNG image · frame ' +
       frame +
-      '</option></select></label>' +
+      '</option><option value="ora">Layered frame · OpenRaster</option></select></label>' +
       (project.audio
         ? '<label class="inline"><input type="checkbox" name="sound" ' +
-          (project.audio.muted ? '' : 'checked') +
-          '>Include soundtrack in WebM</label>'
+          (hasSound(project) ? 'checked' : 'disabled') +
+          '>Include unmuted tracks in WebM</label>'
         : '') +
       '<p>' +
       project.width +
@@ -155,16 +157,19 @@ export async function exportDialog(project, frame) {
   dialog.querySelector('button').onclick = cancel
   dialog.showModal()
   try {
-    const file = await exportScene({
-      format: opts.format,
-      project,
-      frame,
-      signal: controller.signal,
-      includeAudio: !!opts.sound,
-      render: (ctx, n) => paint(ctx, project, n),
-      progress: k => (dialog.querySelector('progress').value = k)
-    })
-    if (!controller.signal.aborted && (await saveFile(file))) toast('Exported ' + file.name)
+    const file = await deliver(
+      {
+        format: opts.format,
+        project,
+        frame,
+        signal: controller.signal,
+        includeAudio: !!opts.sound,
+        render: (ctx, n) => paint(ctx, project, n),
+        progress: k => (dialog.querySelector('progress').value = k)
+      },
+      saveFile
+    )
+    if (file) toast('Exported ' + file)
   } catch (error) {
     if (!controller.signal.aborted) toast(error.message)
   } finally {
@@ -180,19 +185,20 @@ export function shortcuts() {
       ['Play / pause', 'Space'],
       ['Step one / ten frames', '← → / Shift ← →'],
       ['Previous / next drawing', ',  .'],
-      ['Brush / eraser / fill', 'B   E   F'],
-      ['Line / rectangle / ellipse', 'U   R   O'],
-      ['Edit points / camera', 'A / C'],
+      ['Brush / eraser / fill', ['brush', 'eraser', 'fill'].map(keyHint).join('   ')],
+      ['Line / rectangle / ellipse', ['line', 'rect', 'ellipse'].map(keyHint).join('   ')],
+      ['Edit points / camera', ['points', 'camera'].map(keyHint).join(' / ')],
       ['Select timing range', 'Shift + drag'],
       ['Move range', 'Alt + ← / →'],
       ['Link a drawing in Rig', '1 – 9'],
       ['Loop start / end / clear', 'Shift + I / O / X'],
-      ['Eyedropper / hand / move', 'I   H   V'],
+      ['Eyedropper / hand / move', ['dropper', 'hand', 'move'].map(keyHint).join('   ')],
       ['Blank / duplicate drawing', 'F7 / F6'],
       ['Remove cel', 'Delete'],
-      ['Toggle motion key', 'K'],
-      ['Onion skin / loop', 'N / L'],
-      ['Guides / fit scene', 'G / 0'],
+      ['Toggle motion key', keyHint('key')],
+      ['Sequence / export', ['sequence', 'export'].map(keyHint).join(' / ')],
+      ['Onion skin / loop', ['onion', 'loop'].map(keyHint).join(' / ')],
+      ['Guides / fit scene', keyHint('guides') + ' / 0'],
       ['Brush size', '[  ]'],
       ['Copy / paste drawing', 'Ctrl or ⌘   C / V'],
       ['Save / open', 'Ctrl or ⌘   S / O'],

@@ -3,6 +3,61 @@
   min-height: 0;
   overflow: auto;
 }
+#characterPanel details {
+  border-bottom: 1px solid var(--line);
+}
+#characterPanel summary {
+  font-weight: 600;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+#characterPanel summary small {
+  color: var(--gold);
+  float: right;
+}
+#characterPanel details[open] summary {
+  background: #fff1cc08;
+  color: var(--gold);
+}
+#characterPanel section {
+  border: 0;
+}
+#characterPanel .rigCheck {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+  padding: 3px 0;
+}
+#characterPanel .rigCheck input,
+#showPath {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--gold);
+  flex-shrink: 0;
+}
+#rigSiblings {
+  max-height: 110px;
+  overflow-y: auto;
+}
+#ikJoints {
+  overflow-wrap: anywhere;
+}
+#motion .pathControl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  color: var(--dim);
+  font-size: 12px;
+}
+#rigPanel #characterPanel select {
+  min-width: 0;
+}
+#rigPanel .rigPair input {
+  min-width: 0;
+}
 #rigPanel section {
   padding: 10px 13px;
   border-bottom: 1px solid var(--line);

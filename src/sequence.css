@@ -1,0 +1,261 @@
+#sequence {
+  width: min(1160px, 96vw);
+  height: min(805px, 94vh);
+  max-height: 96vh;
+  background: var(--panel);
+  padding: 0;
+  overflow: hidden;
+}
+#sequence[open] {
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr) 46px 146px 48px 30px;
+}
+.cutHead,
+.cutTransport,
+.cutControls,
+.fxLine,
+.cutTransport label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cutHead,
+.cutTransport,
+.cutControls,
+#cutMessage {
+  padding: 0 18px;
+}
+.cutHead {
+  border-bottom: 1px solid #131419;
+  gap: 18px;
+}
+#boardTitle {
+  width: min(280px, 30vw);
+  font-weight: 500;
+}
+#cutStats,
+#cutMessage {
+  font-size: 12px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.cutView {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  min-height: 0;
+}
+.cutScreen {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  place-items: center;
+  overflow: hidden;
+  background: #16171c;
+  padding: 16px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+#cutStage {
+  max-width: 100%;
+  max-height: 100%;
+  background: #21222a;
+  box-shadow: 0 4px 18px #0004;
+}
+#cutDetail {
+  overflow: auto;
+  padding: 18px 20px;
+  border-left: 1px solid #101115;
+}
+#cutLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  color: var(--gold);
+}
+#cutName {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+#cutSource {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#cutNote {
+  resize: vertical;
+  background: var(--well);
+  color: var(--text);
+  padding: 8px;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.cutTransport {
+  border-block: 1px solid #16171c;
+  gap: 16px;
+}
+#cutScrub {
+  width: 100%;
+  flex: 1;
+  height: 6px !important;
+}
+.cutTransport input[type='checkbox'] {
+  height: 16px !important;
+}
+#cutPlay {
+  color: var(--gold);
+  padding: 6px;
+}
+#cutClock {
+  min-width: 75px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#cutStrip {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  background: var(--well);
+  padding: 12px 18px;
+  color: var(--dim);
+}
+#cutStrip button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  height: 116px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  gap: 4px;
+  width: 162px;
+  flex-shrink: 0;
+  background: #2d3038;
+}
+#cutStrip canvas {
+  width: 100%;
+  height: 84px;
+  grid-column: 1/-1;
+  object-fit: contain;
+  background: #18191d;
+}
+#cutStrip span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+#cutStrip small {
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+#cutStrip .chosen {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #3c352a;
+}
+#cutWait:not([hidden]) {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  background: #18191eee;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+}
+#cutWait progress {
+  width: 40%;
+}
+#cutMessage {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#fxOpen {
+  max-width: 100%;
+  overflow: hidden;
+}
+.fxLine {
+  margin-top: 12px;
+}
+.fxLine span,
+.fxLine select {
+  flex: 1;
+}
+.fxLine input {
+  width: 80px;
+}
+#menu {
+  max-height: 96vh;
+  overflow: auto;
+}
+#recentDrafts button {
+  justify-content: space-between;
+  width: 100%;
+  height: 42px;
+}
+#recentDrafts span {
+  max-width: 52%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#recentDrafts small {
+  color: var(--dim);
+}
+#customKeys {
+  width: 480px;
+}
+#customKeys label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+#customKeys select {
+  width: 130px;
+}
+@media (max-width: 1120px) {
+  .cutControls,
+  .cutControls .right {
+    gap: 2px;
+  }
+  .cutControls button {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  #project {
+    max-width: 19vw;
+    left: 55%;
+  }
+  #stageBar {
+    gap: 0;
+  }
+  #size {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  #menuBar button {
+    padding-inline: 5px;
+  }
+  #project {
+    left: 56%;
+    max-width: 15vw;
+  }
+  .brand {
+    margin-right: 8px;
+  }
+}
+@media (max-height: 720px) {
+  #sequence[open] {
+    grid-template-rows: 45px minmax(0, 1fr) 40px 115px 42px 25px;
+  }
+  #cutStrip {
+    padding-block: 6px;
+  }
+  #cutStrip button {
+    height: 93px;
+    width: 120px;
+  }
+  #cutStrip canvas {
+    height: 60px;
+  }
+}

@@ -38,7 +38,8 @@ def metadata(data):
         info.update(CFBundleIconFile='Celwick.icns',
                     LSApplicationCategoryType='public.app-category.graphics-design')
     info.update(CFBundleDisplayName=app, CFBundleName=app, CFBundleExecutable=app,
-                CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION, CFBundleIdentifier=identifier)
+                CFBundleShortVersionString=VERSION.split('-')[0], CFBundleVersion=VERSION.split('-')[0],
+                CFBundleIdentifier=identifier)
     return plistlib.dumps(info)
 
 

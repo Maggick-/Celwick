@@ -1,6 +1,7 @@
 import { frames, hasArt, clamp } from './model.js'
 import { icon } from './icons.js'
-import { selection, source, moveRange, planMove, holdAt, advanceCel } from './timing.js'
+import { selection, source, moveRange, planMove, holdAt, advanceCel, rangeTracks } from './timing.js'
+import { cueEditor } from './cues.js'
 
 const byId = id => document.getElementById(id)
 const rangeText = range => (range.start === range.end ? String(range.start) : range.start + '–' + range.end)
@@ -38,6 +39,8 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     '<button id="sheetToggle" title="Show exposure sheet" popovertarget="timingSheet">' +
     icon('frame', 15) +
     'X-sheet</button>' +
+    '<div class="tGroup" id="cueTools"><button id="cueOpen" title="Map CSV or JSON timing to saved drawings">Cues…</button>' +
+    '<button id="cuePin" title="Protect this hold from cue imports">Pin</button></div>' +
     '<div class="tGroup" id="stepGroup"><span>Step</span>' +
     [0, 1, 2, 4]
       .map(
@@ -54,7 +57,8 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
       )
       .join('') +
     '</div><span id="holdInfo"></span>' +
-    '<div class="tGroup" id="timingRange" title="Shift-drag on a layer to select drawings, or start on a diamond to select motion keys. Drag the selection or use Alt + Left / Right.">' +
+    '<div class="tGroup" id="timingRange" title="Shift-drag across layers to select drawings. Include motion with + Keys, or start on a diamond for motion only. Drag the selection or use Alt + Left / Right.">' +
+    '<button id="rangeMotion" title="Include motion keys on the selected layers" hidden>+ Keys</button>' +
     '<button id="nudgeBack" aria-label="Nudge selection left" title="Nudge left (Alt + Left)">' +
     icon('prev', 13) +
     '</button>' +
@@ -70,6 +74,12 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     '</button>' +
     '<button id="halfSpeed" title="Preview at half speed">½×</button></div>'
   const sheet = createSheet(selectSheet)
+  const cues = cueEditor({ state: () => ({ project, index, frame }), commit, stop, notice })
+  byId('rangeMotion').onclick = () => {
+    if (range?.track !== 'cels') return
+    range.motion = !range.motion
+    highlight()
+  }
   const pressed = (button, on) => {
     button.classList.toggle('active', on)
     button.setAttribute('aria-pressed', String(on))
@@ -166,7 +176,13 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     const reveal = index !== i || project?.layers[index]?.id !== p.layers[i].id
     if (
       range &&
-      (index !== i || source(project, range.layer)?.[range.track] !== source(p, range.layer)?.[range.track])
+      (index !== i ||
+        range.end > p.length ||
+        rangeTracks(range).some(
+          ({ layer, track }) =>
+            source(project, layer)?.[track] !== source(p, layer)?.[track] ||
+            source(project, layer)?.id !== source(p, layer)?.id
+        ))
     ) {
       range = null
       drag = null
@@ -208,6 +224,10 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
         (row.visible === false ? ' muted' : '') +
         '">'
       const keys = frames(row.cels || {})
+      for (const n of row.cuePins || []) {
+        html +=
+          '<span class="cuePinMark" style="left:' + (n - 1) * step + 'px;width:' + step + 'px"></span>'
+      }
       keys.forEach((n, j) => {
         const span = (keys[j + 1] || p.length + 1) - n
         const has = hasArt(row.cels[n])
@@ -250,6 +270,9 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     grid.querySelectorAll('[data-row]').forEach(el => {
       const n = +el.dataset.row
       el.querySelector('.trackName span').textContent = n === -1 ? 'Camera' : p.layers[n].name
+      if (n >= 0)
+        el.querySelector('.trackName').title =
+          'Ctrl or ⌘ click to add or remove this layer from a timing range'
     })
     if (reveal) {
       const selected = grid.querySelector('.track.selected')
@@ -273,6 +296,7 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     byId('playhead').style.left = offset + pos + 'px'
     grid.querySelector('.cameraTrack')?.style.setProperty('--cursor', pos - 1 + 'px')
     const hold = holdAt(project.layers[index], frame, project.length)
+    cues.refresh(hold)
     byId('holdInfo').textContent = hold ? 'Hold ' + hold.duration + 'f' : 'No cel'
     byId('holdInfo').title = hold
       ? 'Drawing exposed on frames ' + rangeText(hold)
@@ -285,40 +309,46 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
   function highlight(delta = 0) {
     grid.querySelectorAll('.rangeBox').forEach(el => el.remove())
     const info = byId('rangeInfo')
-    const moving = delta !== 0 && range
     byId('nudgeBack').disabled = byId('nudgeAhead').disabled = !range
     byId('timingRange').classList.toggle('chosen', !!range)
+    byId('rangeMotion').hidden = range?.track !== 'cels'
+    pressed(byId('rangeMotion'), !!range?.motion)
     info.classList.remove('blocked')
     info.textContent = 'Shift-drag range'
     if (!range) return
-    const lane = grid.querySelector('[data-row="' + range.layer + '"] .lane')
-    if (!lane) return
-    const box = (start, suffix = '') => {
-      const el = document.createElement('div')
-      el.className = 'rangeBox ' + range.track + suffix
-      el.style.left = (start - 1) * step + 'px'
-      el.style.width = (range.end - range.start + 1) * step + 'px'
-      lane.append(el)
-      return el
+    const count = range.layers?.length ?? 1
+    info.textContent =
+      (range.track === 'keys' ? 'Keys ' : 'Cels ') + rangeText(range) + (count > 1 ? ' × ' + count : '')
+    const target = { ...range, start: range.start + delta, end: range.end + delta }
+    let plans
+    if (delta) {
+      try {
+        plans = planMove(project, range, delta).plans
+        info.textContent = '→ ' + rangeText(target)
+      } catch {
+        info.classList.add('blocked')
+        info.textContent = '× ' + rangeText(target)
+      }
     }
-    box(range.start)
-    info.textContent = (range.track === 'keys' ? 'Keys ' : 'Cels ') + rangeText(range)
-    if (!moving) return
-    const target = selection(range.layer, range.track, range.start + delta, range.end + delta)
-    info.textContent = '→ ' + rangeText(target)
-    let preview
-    if (target.start >= 1 && target.end <= project.length) preview = box(target.start, ' destination')
-    try {
-      const { starts } = planMove(project, range, delta)
-      for (const n of starts) {
+    for (const [i, { layer, track }] of rangeTracks(range).entries()) {
+      const lane = grid.querySelector('[data-row="' + layer + '"] .lane')
+      if (!lane) continue
+      const box = (start, suffix = '') => {
+        const el = document.createElement('div')
+        el.className = 'rangeBox ' + track + suffix
+        el.style.left = (start - 1) * step + 'px'
+        el.style.width = (range.end - range.start + 1) * step + 'px'
+        lane.append(el)
+        return el
+      }
+      box(range.start)
+      if (!delta || target.start < 1 || target.end > project.length) continue
+      const preview = box(target.start, plans ? ' destination' : ' destination blocked')
+      for (const n of plans?.[i].starts ?? []) {
         const ghost = document.createElement('i')
         ghost.style.left = x(n - range.start + 1) + 'px'
         preview.append(ghost)
       }
-    } catch (err) {
-      info.classList.add('blocked')
-      info.textContent = '× ' + rangeText(target)
-      preview?.classList.add('blocked')
     }
   }
 
@@ -352,9 +382,32 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     const layer = row ? +row.dataset.row : null
     const { track, at } = e.target.dataset
     const from = +at || frameAt(e.clientX)
-    // Selecting a layer can synchronously redraw the grid.
-    if (layer === -1) camera?.()
-    else if (row) select(layer)
+    if (row && !lane && (e.ctrlKey || e.metaKey) && range?.layer >= 0 && layer >= 0) {
+      e.preventDefault()
+      if (layer === range.layer) {
+        notice('The starting layer stays selected. Escape clears the range.')
+        return
+      }
+      const layers = new Set(range.layers ?? [range.layer])
+      if (layers.has(layer)) layers.delete(layer)
+      else layers.add(layer)
+      range = { ...range, layers: [...layers] }
+      highlight()
+      return
+    }
+    // Selecting a layer can synchronously redraw the grid. A drag from any
+    // selected lane keeps the original selection and its active layer intact.
+    const inside =
+      !e.shiftKey &&
+      row &&
+      range &&
+      from >= range.start &&
+      from <= range.end &&
+      rangeTracks(range).some(t => t.layer === layer && (!track || t.track === track))
+    if (!inside) {
+      if (layer === -1) camera?.()
+      else if (row) select(layer)
+    }
     if (!lane) {
       clear()
       return
@@ -364,19 +417,13 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     if (row && e.shiftKey) {
       mode = 'select'
       range = selection(layer, channel, from)
-    } else if (
-      row &&
-      range?.layer === layer &&
-      from >= range.start &&
-      from <= range.end &&
-      (!track || track === range.track)
-    ) {
+    } else if (inside) {
       mode = 'move'
     } else if (track) {
       mode = 'move'
       range = selection(layer, channel, from)
     } else range = null
-    drag = { id: e.pointerId, from, mode, start: e.clientX, delta: 0 }
+    drag = { id: e.pointerId, from, mode, start: e.clientX, startY: e.clientY, delta: 0 }
     tracks.setPointerCapture(e.pointerId)
     highlight()
     seek(from)
@@ -384,7 +431,7 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
   }
   tracks.onpointermove = e => {
     if (drag?.id !== e.pointerId) return
-    if (Math.abs(e.clientX - drag.start) > 3) drag.moved = true
+    if (Math.abs(e.clientX - drag.start) > 3 || Math.abs(e.clientY - drag.startY) > 3) drag.moved = true
     if (!drag.moved) return
     const n = frameAt(e.clientX)
     if (drag.mode === 'move') {
@@ -396,6 +443,19 @@ export function timeline({ select, seek, move, stop, commit, toast, camera }) {
     } else {
       if (drag.mode === 'select') {
         range = selection(range.layer, range.track, drag.from, n)
+        if (range.layer >= 0) {
+          const rect = tracks.getBoundingClientRect()
+          if (e.clientY > rect.bottom - 16) tracks.scrollTop += 8
+          else if (e.clientY < rect.top + 40) tracks.scrollTop -= 8
+          const row = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-row]')
+          const last = Number(row?.dataset.row)
+          if (last >= 0 && last !== range.layer) {
+            range.layers = Array.from(
+              { length: 1 + Math.abs(last - range.layer) },
+              (_, i) => range.layer + i * Math.sign(last - range.layer)
+            )
+          }
+        }
         highlight()
       }
       seek(n)

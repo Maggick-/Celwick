@@ -22,15 +22,19 @@ import {
   writeCel,
   copyCel,
   copyLayer,
+  groupOpacity,
   removeLayer,
   expressionDemo
 } from './rig.js'
 import { rigPanel } from './rig-ui.js'
+import { cableDemo } from './cable.js'
 import { ravineDemo } from './ravine.js'
+import { finishPanel } from './finish-ui.js'
+import { effectEditor } from './effects.js'
 import { syncDemo } from './calibration.js'
 import { windowDemo } from './window.js'
 import { audioTrack, importWav } from './audio.js'
-import { curveEditor } from './curve.js'
+import { curveEditor, motionPath, timingPatch } from './curve.js'
 import {
   pressure,
   stabilize,
@@ -43,7 +47,9 @@ import {
 import { paint, raster, loadImages, importImage, resetCache } from './render.js'
 import { icon } from './icons.js'
 import { timeline } from './timeline.js'
-import { draft, saveFile } from './storage.js'
+import { draft, saveFile, snapshot } from './storage.js'
+import { recovery, customKeys, binding, updateHints, keyHint } from './workspace.js'
+import { showBoard } from './board.js'
 import { toast, colorDialog, confirmChange, rename, settings, exportDialog, shortcuts } from './dialogs.js'
 
 const $ = id => document.getElementById(id)
@@ -70,6 +76,7 @@ const menus = {
   File: [
     ['new', 'New scene', 'Ctrl N'],
     ['open', 'Open project…', 'Ctrl O'],
+    ['recovery', 'Recover a scene…'],
     ['save', 'Save project…', 'Ctrl S'],
     ['image', 'Import image…'],
     ['backdrop', 'Full-size background…'],
@@ -80,6 +87,7 @@ const menus = {
     null,
     ['demo', 'Open Windward example'],
     ['expression', 'Open Sidelong Glance rig'],
+    ['cable', 'Open Cable Car · IK'],
     ['ravine', 'Open Across the Ravine']
   ],
   Edit: [
@@ -105,6 +113,7 @@ const menus = {
   ],
   Help: [
     ['help', 'Keyboard shortcuts', '?'],
+    ['customKeys', 'Customize shortcuts…'],
     ['demo', 'Open Windward example'],
     ['expression', 'Open Sidelong Glance rig']
   ],
@@ -150,12 +159,25 @@ const state = () => ({ project, index, frame })
 const dirty = () => saved !== project
 const tracks = timeline({ select, seek, stop, commit, toast, camera: () => choose('camera') })
 const sound = audioTrack({ commit, seek, stop, toast })
-const rigs = rigPanel({ state, commit, stop, toast, saveFile, loadImages, localPoint: e => penPoint(e) })
-const drawCurve = curveEditor($('curve'), curve => updatePose({ curve, ease: 'curve' }))
+const rigs = rigPanel({
+  state,
+  commit,
+  stop,
+  toast,
+  saveFile,
+  loadImages,
+  localPoint: e => penPoint(e),
+  scenePoint: point,
+  redraw: paintCanvas
+})
+const updateTiming = patch =>
+  updatePose(timingPatch(poseAt(motionTarget(), frame), $('channel').value, patch))
+const drawCurve = curveEditor($('curve'), curve => updateTiming({ curve, ease: 'curve' }))
 const motionTarget = () => (tool === 'camera' ? project.camera : row())
 const activeCel = () => drawing(row(), frame)
 const selectedStroke = () => activeCel()?.strokes[selection]
 const selectedSwatch = () => project.palette.find(c => c.id === swatch)
+const finish = finishPanel({ state, commit, stop, toast, selected: () => selection, patchStroke })
 
 function panel(id) {
   for (const b of all('#panels button')) {
@@ -169,11 +191,14 @@ for (const b of all('#panels button'))
   b.onclick = () => {
     stop()
     panel(b.dataset.panel)
+    paintCanvas()
   }
 for (const [value, text] of Object.entries(blends)) $('blend').add(new Option(text, value))
 
 function effectUI() {
   const r = row()
+  $('fxOpen').textContent = project.fxStacks?.find(s => s.id === r.fxStack)?.name || 'Effect groups…'
+  $('fxOpen').disabled = r.locked
   $('mask').replaceChildren(new Option('None', ''))
   for (const item of project.layers) if (item !== r) $('mask').add(new Option(item.name, item.id))
   $('mask').value = r.mask || ''
@@ -308,7 +333,14 @@ function scheduleDraft() {
   clearTimeout(saving)
   saving = setTimeout(async () => {
     try {
-      await draft({ text: serialize(project), dirty: dirty(), index, frame })
+      await snapshot({
+        id: sessionId,
+        name: project.name,
+        text: serialize(project),
+        dirty: dirty(),
+        index,
+        frame
+      })
     } catch (error) {
       toast('Recovery unavailable. Save a copy. ' + error.message)
     }
@@ -319,7 +351,7 @@ function editable(requireVisible = true) {
     toast('Unlock this layer to edit it.')
     return false
   }
-  if (requireVisible && !row().visible) {
+  if (requireVisible && (!row().visible || !groupOpacity(project, index))) {
     toast('Show this layer to draw on it.')
     return false
   }
@@ -338,7 +370,7 @@ function seek(n) {
   const next = clamp(Math.round(n) || 1, 1, project.length)
   if (next !== frame) selection = -1
   frame = next
-  if (!playing && project.audio) sound.scrub(frame)
+  if (!playing && (project.audio || project.audio2)) sound.scrub(frame)
   render()
 }
 function stop() {
@@ -431,6 +463,7 @@ function updateBrush() {
   document.querySelector('#selectedColor span').textContent = color
   $('smoothOut').textContent = $('smooth').value + '%'
   $('toleranceOut').textContent = $('tolerance').value
+  $('gapOut').textContent = +$('gap').value ? $('gap').value + ' px' : 'Off'
   all('#swatches button').forEach(b => b.classList.toggle('chosen', b.dataset.swatch === swatch))
   $('colorLabel').textContent = selectedSwatch() ? selectedSwatch().name + ' · shared' : 'Custom color'
   disable('palette', !selectedSwatch())
@@ -460,6 +493,8 @@ function choose(key) {
   $('pointTools').hidden = key !== 'points'
   $('sizeLine').hidden = key === 'fill'
   $('fillLine').hidden = key !== 'fill'
+  $('sealLine').hidden = key !== 'fill'
+  $('finishTools').hidden = key !== 'points'
   $('penSettings').hidden = !['brush', 'eraser'].includes(key)
   $('colors').hidden = key === 'eraser'
   $('brushName').firstElementChild.innerHTML = icon(key)
@@ -486,21 +521,28 @@ function motionUI() {
     if (document.activeElement !== $(key)) $(key).value = Math.round((pose[key] || 0) * 100) / 100
     $(key).disabled = locked
   }
-  $('ease').value = pose.ease
+  const channel = $('channel').value
+  const timing = channel ? pose.channels?.[channel] : pose
+  $('ease').querySelector('[value=shared]').hidden = !channel
+  $('ease').value = timing?.ease ?? 'shared'
   $('ease').disabled = locked
-  $('curve').hidden = pose.ease !== 'curve'
-  if (!$('curve').hidden && !playing) drawCurve(pose.curve || defaultCurve)
-  $('arcField').hidden = pose.ease === 'hold'
+  $('curve').hidden = timing?.ease !== 'curve'
+  $('pathMode').hidden = cam || !$('showPath').checked
+  if (!$('curve').hidden && !playing) drawCurve(timing.curve || defaultCurve)
+  $('arcField').hidden = (pose.channels?.y ?? pose).ease === 'hold'
   $('motionTitle').textContent = cam ? 'Camera' : 'Transform'
   $('motionHint').textContent = cam
     ? 'Drag the scene to pan. Scale controls zoom. Use Layer FX to vary parallax.'
     : 'Drag to set position. Use Rig to place a pivot. A negative arc lifts the path.'
+  const custom = Object.keys(pose.channels ?? {})
+  if (custom.length) $('motionHint').textContent += ' Separate timing for ' + custom.join(', ') + '.'
   $('keyName').textContent = target.keys[frame] ? 'Remove key' : 'Add key'
   active('key', !!target.keys[frame])
   disable('key', locked)
 }
 function pointUI() {
   if (tool !== 'points') return
+  finish.refresh()
   const s = selectedStroke()
   $('pointInfo').textContent = s
     ? s.tool + ' · ' + s.points.length + ' points'
@@ -518,6 +560,9 @@ function paintCanvas() {
     pose: camera ? null : gesture?.pose,
     camera: camera ? gesture?.pose : null
   })
+  if (!playing && !$('rigPanel').hidden) rigs.draw(ctx, zoom)
+  if (!playing && !$('inspector').hidden && (camera || tool === 'move') && $('showPath').checked)
+    motionPath(ctx, project, index, frame, zoom, camera, $('pathSpace').value === 'screen')
   if (tool === 'points' && !playing)
     strokeOverlay(
       ctx,
@@ -569,9 +614,10 @@ function layerList() {
     name.textContent = r.name
     el.lastElementChild.append(name)
     const parent = project.layers.find(it => it.id === r.parent)
-    if (parent || r.mask || r.blend !== 'source-over') {
+    if (r.isGroup || r.chain || parent || r.mask || r.blend !== 'source-over') {
       const sub = document.createElement('small')
       sub.textContent = [
+        r.isGroup ? 'Group' : r.chain ? 'IK' : '',
         parent ? '↳ ' + parent.name : '',
         r.mask ? 'Masked' : '',
         r.blend !== 'source-over' ? blends[r.blend] : ''
@@ -682,6 +728,7 @@ function pickStroke(e) {
   const cel = activeCel()
   const hit = hitTest(cel?.strokes || [], local, 7 / (zoom * Math.hypot(a, b)), selection)
   selection = hit?.stroke ?? -1
+  finish.point(hit?.point)
   if (!hit) {
     paintCanvas()
     return
@@ -731,6 +778,7 @@ viewport.onpointerdown = e => {
     }
     if (selectedSwatch()) gesture.ink.swatch = swatch
     if (tool === 'fill') gesture.ink.tolerance = +$('tolerance').value
+    if (tool === 'fill' && +$('gap').value) gesture.ink.gap = +$('gap').value
   }
   paintCanvas()
 }
@@ -798,14 +846,20 @@ $('opacity').oninput = e => {
   )
 }
 $('opacity').onchange = e => change(r => (r.opacity = +e.target.value))
-$('ease').onchange = e => updatePose({ ease: e.target.value })
+$('ease').onchange = e => updateTiming({ ease: e.target.value })
+$('channel').onchange = motionUI
+$('showPath').onchange = () => {
+  motionUI()
+  paintCanvas()
+}
+$('pathSpace').onchange = paintCanvas
 $('bend').onchange = e => updatePose({ bend: clamp(+e.target.value, -5000, 5000) })
 $('frame').onchange = e => {
   stop()
   seek(+e.target.value)
   e.target.blur()
 }
-for (const id of ['radius', 'alpha', 'tolerance', 'smooth']) $(id).oninput = updateBrush
+for (const id of ['radius', 'alpha', 'tolerance', 'smooth', 'gap']) $(id).oninput = updateBrush
 $('color').oninput = () => {
   swatch = null
   updateBrush()
@@ -823,7 +877,9 @@ for (const id of ['color', 'radius', 'alpha'])
   }
 $('density').oninput = e => slider(e.target)
 
-function replaceScene(p, i = 0, f = 1, unsaved = false) {
+let sessionId
+function replaceScene(p, i = 0, f = 1, unsaved = false, previousId) {
+  sessionId = previousId || uid()
   stop()
   undo.length = redo.length = 0
   clipboard = null
@@ -887,9 +943,18 @@ for (const id of ['openFile', 'openImage', 'openAudio']) {
     try {
       if (id === 'openAudio') {
         const before = project
+        const target = sound.importTarget()
         const audio = await importWav(file)
         if (before !== project) throw Error('The scene changed. Import the audio again.')
-        const p = { ...project, audio }
+        const prior = project[target]
+        if (prior)
+          Object.assign(audio, {
+            gain: prior.gain ?? 1,
+            muted: prior.muted,
+            markers: prior.markers,
+            offset: prior.offset
+          })
+        const p = { ...project, [target]: audio }
         serialize(p)
         commit(p)
       } else if (id === 'openImage') await importLayer(file)
@@ -904,14 +969,16 @@ for (const id of ['openFile', 'openImage', 'openAudio']) {
 }
 
 async function action(key) {
-  if (!ready || gesture || $('dialog').open) return
+  if (!ready || gesture || document.querySelector('dialog[open]')) return
   if (key === 'play') return play()
   stop()
   if (tools[key] || key === 'camera') return choose(key)
   const layers = [...project.layers]
   try {
     if (
-      ['demo', 'new', 'open', 'expression', 'ravine', 'sync', 'window'].includes(key) &&
+      ['demo', 'new', 'recovery', 'open', 'expression', 'cable', 'ravine', 'sync', 'window'].includes(
+        key
+      ) &&
       dirty() &&
       !(await confirmChange(
         'Save a copy first if you want to keep these edits. Continue without saving?',
@@ -929,6 +996,13 @@ async function action(key) {
         }
         break
       }
+      case 'cable':
+        resetCache()
+        replaceScene(cableDemo(), 4)
+        panel('rigPanel')
+        paintCanvas()
+        scheduleDraft()
+        break
       case 'expression':
         resetCache()
         replaceScene(expressionDemo(), 1)
@@ -970,6 +1044,19 @@ async function action(key) {
       case 'export':
         await exportDialog(project, frame)
         break
+      case 'groupFx':
+        if (editable(false)) effectEditor(project, index, commit)
+        break
+      case 'sequence':
+        await showBoard(
+          project,
+          (shot, n) => {
+            replaceScene(shot, 0, n, true)
+            scheduleDraft()
+          },
+          dirty()
+        )
+        break
       case 'image':
       case 'backdrop':
         oversize = key === 'backdrop'
@@ -985,6 +1072,24 @@ async function action(key) {
       case 'removeStroke':
         patchStroke(null)
         break
+      case 'customKeys':
+        customKeys()
+        break
+      case 'recovery': {
+        const record = await recovery()
+        if (record) {
+          const p = parseProject(record.text)
+          await loadImages(p)
+          replaceScene(
+            p,
+            clamp(record.index, 0, p.layers.length - 1),
+            clamp(record.frame, 1, p.length),
+            true
+          )
+          scheduleDraft()
+        }
+        break
+      }
       case 'help':
         await shortcuts()
         break
@@ -1093,7 +1198,7 @@ async function action(key) {
         break
       case 'resetTool':
         if (tool === 'move' || tool === 'camera')
-          updatePose({ x: 0, y: 0, angle: 0, scale: 100, ease: 'linear', bend: 0 })
+          updatePose({ x: 0, y: 0, angle: 0, scale: 100, ease: 'linear', bend: 0, channels: {} })
         else if (tool === 'hand') fit()
         else {
           swatch = project.palette[0].id
@@ -1103,6 +1208,7 @@ async function action(key) {
           $('smooth').value = 25
           $('pressure').value = 1
           $('tolerance').value = 12
+          $('gap').value = 0
           updateBrush()
         }
         break
@@ -1127,7 +1233,10 @@ function menu(b) {
           '">' +
           item[1] +
           '<kbd>' +
-          (item[2] || '').replace('Ctrl', navigator.platform.includes('Mac') ? '⌘' : 'Ctrl') +
+          (keyHint(item[0]) || item[2] || '').replace(
+            'Ctrl',
+            navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'
+          ) +
           '</kbd></button>'
         : '<hr>'
     )
@@ -1146,6 +1255,7 @@ document.addEventListener('click', e => {
   if (b.dataset.menu) {
     stop()
     menu(b)
+    if (e.detail === 0 && !$('menu').hidden) $('menu').querySelector('button')?.focus()
     return
   }
   $('menu').hidden = true
@@ -1156,7 +1266,7 @@ document.addEventListener('click', e => {
   }
 })
 document.addEventListener('keydown', e => {
-  if (!ready || $('dialog').open || gesture) return
+  if (!ready || document.querySelector('dialog[open]') || gesture) return
   if (e.key === 'Escape') {
     $('menu').hidden = true
     document.activeElement.blur()
@@ -1166,7 +1276,15 @@ document.addEventListener('keydown', e => {
     paintCanvas()
     return
   }
-  if (e.target.matches('input:not([type=range]),select')) {
+  if (e.target.matches('button') && e.key === 'Enter') return
+  if (e.target.closest('#menu') && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+    e.preventDefault()
+    const items = [...all('#menu button')]
+    items[(items.indexOf(e.target) + (e.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length].focus()
+    return
+  }
+  if (e.target.matches('input[type=range]') && e.key.startsWith('Arrow')) return
+  if (e.target.matches('input:not([type=range]),select,textarea')) {
     if (e.key === 'Enter') e.target.blur()
     return
   }
@@ -1190,21 +1308,16 @@ document.addEventListener('keydown', e => {
     }[k]
   else {
     cmd =
-      Object.keys(tools).find(id => tools[id][1].toLowerCase() === k) ||
+      binding(k) ||
       {
         ' ': 'play',
         '?': 'help',
-        c: 'camera',
         home: 'first',
         end: 'last',
-        g: 'guides',
-        n: 'onion',
-        l: 'loop',
         f7: 'blank',
         f6: 'duplicate',
         delete: 'delete',
         backspace: 'delete',
-        k: 'key',
         0: 'fit',
         '+': 'more',
         '=': 'more',
@@ -1246,12 +1359,19 @@ async function init() {
     if (last) {
       const p = parseProject(last.text)
       await loadImages(p)
-      replaceScene(p, clamp(last.index, 0, p.layers.length - 1), clamp(last.frame, 1, p.length), last.dirty)
+      replaceScene(
+        p,
+        clamp(last.index, 0, p.layers.length - 1),
+        clamp(last.frame, 1, p.length),
+        last.dirty,
+        last.id
+      )
       if (last.dirty) toast('Recovered your last local draft.')
     }
   } catch (err) {
     toast('Unable to restore draft. ' + err.message)
   }
+  updateHints()
   ready = true
   document.body.inert = false
   document.body.dataset.ready = 'true'

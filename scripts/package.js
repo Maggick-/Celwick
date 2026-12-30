@@ -52,6 +52,8 @@ async function windowsIcon() {
 
 const paths = await packager({
   name: 'Celwick',
+  appVersion: version.split('-')[0],
+  buildVersion: version.split('-')[0],
   dir,
   out,
   arch,

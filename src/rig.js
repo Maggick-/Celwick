@@ -9,7 +9,9 @@ import {
   serialize,
   projectLimit
 } from './model.js'
+import { solveLimb, pinAt, wrapAngle } from './limb.js'
 
+import { templatePalette, importPalette } from './finish.js'
 export const uid = () => crypto.randomUUID()
 const identity = [1, 0, 0, 1, 0, 0]
 const check = (ok, msg = 'Invalid rig data.') => {
@@ -86,6 +88,31 @@ export function validateRigs(p) {
     }
   }
   p.layers.forEach((_, i) => lineage(p, i))
+  const joints = new Set()
+  for (const row of p.layers) {
+    if (row.isGroup !== undefined) check(typeof row.isGroup === 'boolean')
+    if (row.chain !== undefined) {
+      const lower = p.layers.find(r => r.id === row.chain?.lower)
+      const tip = p.layers.find(r => r.id === row.chain?.tip)
+      check(lower?.parent === row.id && tip && tip.parent === lower.id, 'Broken IK chain.')
+      for (const joint of [row, lower, tip]) {
+        check(!joints.has(joint.id), 'IK chains cannot share joints.')
+        joints.add(joint.id)
+      }
+    }
+    const names = new Set()
+    for (const preset of row.poseBook ?? []) {
+      const parts = preset.parts.map(x => x.id)
+      check(
+        !names.has(preset.name) &&
+          new Set(parts).size === parts.length &&
+          parts.includes(row.id) &&
+          parts.every(id => p.layers.some(r => r.id === id)),
+        'Invalid pose preset.'
+      )
+      names.add(preset.name)
+    }
+  }
   return p
 }
 
@@ -111,21 +138,70 @@ function localMatrix(p, row, pose) {
     b = (Math.sin(t) * pose.scale) / 100
   return [a, b, -b, a, pose.x + x - a * x + b * y, pose.y + y - b * x - a * y]
 }
+const pivotPoint = (p, row, mat) => {
+  const { x, y } = pivotOf(p, row)
+  return transformPoint(mat, [x, y])
+}
+
+export function limbPose(p, row, frame, parent, upper, pin, read = r => poseAt(r, frame)) {
+  const lower = p.layers.find(r => r.id === row.chain.lower)
+  const tip = p.layers.find(r => r.id === row.chain.tip)
+  const elbow = read(lower)
+  const m1 = multiply(parent, localMatrix(p, row, upper))
+  const m2 = multiply(m1, localMatrix(p, lower, elbow))
+  const end = read(tip)
+  const m3 = multiply(m2, localMatrix(p, tip, end))
+  const delta = solveLimb(pivotPoint(p, row, m1), pivotPoint(p, lower, m2), pivotPoint(p, tip, m3), pin)
+  if (!delta) return null
+  const endAngle = (Math.atan2(m3[1], m3[0]) * 180) / Math.PI + delta.upper + delta.lower
+  return {
+    upper: { ...upper, angle: upper.angle + delta.upper },
+    lower: { ...elbow, angle: elbow.angle + delta.lower },
+    tip: pin.angle === undefined ? null : { ...end, angle: end.angle + wrapAngle(pin.angle - endAngle) },
+    error: delta.error
+  }
+}
+
 function matrix(p, index, frame, active, parentOnly) {
   const path = lineage(p, index)
   let result = identity
+  let lowerId, tipId, solved
+  const read = r => {
+    if (active?.index !== undefined && p.layers[active.index] === r && active.pose) return active.pose
+    if (active?.angle !== undefined && p.layers[index] === r) return active
+    return poseAt(r, frame)
+  }
   for (let n = path.length - 1; n >= (parentOnly ? 1 : 0); n--) {
     const i = path[n],
       row = p.layers[i]
-    const preview =
-      active?.index === i ? active.pose : i === index && active?.angle !== undefined ? active : null
-    result = multiply(result, localMatrix(p, row, preview || poseAt(row, frame)))
+    let pose = row.id === lowerId ? solved.lower : row.id === tipId ? solved.tip : read(row)
+    const pin = pinAt(row, frame)
+    if (pin?.enabled) {
+      solved = limbPose(p, row, frame, result, pose, pin, read)
+      lowerId = solved && row.chain.lower
+      tipId = solved?.tip && row.chain.tip
+      if (solved) pose = solved.upper
+    }
+    result = multiply(result, localMatrix(p, row, pose))
   }
   return result
 }
 export const worldMatrix = (p, index, frame, active) => matrix(p, index, frame, active, false)
 export const parentMatrix = (p, index, frame, active) => matrix(p, index, frame, active, true)
 export const canParent = (p, index, candidate) => !lineage(p, candidate).includes(index)
+
+export const isPart = (p, id) => p.layers.some(r => r.chain && [r.chain.lower, r.chain.tip].includes(id))
+export const inBranch = (p, index, root) => lineage(p, index).includes(root)
+
+export function groupOpacity(p, index) {
+  let weight = 1
+  if (!p.layers[index].parent) return weight
+  for (const i of lineage(p, index).slice(1)) {
+    const r = p.layers[i]
+    if (r.isGroup) weight *= r.visible ? r.opacity / 100 : 0
+  }
+  return weight
+}
 
 function writable(row) {
   check(!row.locked, 'Unlock this layer to edit it.')
@@ -154,6 +230,7 @@ export function reparent(p, index, parent, frame = 1) {
   const src = p.layers[index]
   writable(src)
   if (src.parent === parent) return p
+  check(!isPart(p, src.id), 'Bake the IK chain before reparenting this joint.')
   const dest = p.layers.findIndex(r => r.id === parent)
   check(parent === null || dest >= 0, 'The parent layer is missing.')
   check(canParent(p, index, dest), 'A layer cannot be its own ancestor.')
@@ -201,6 +278,7 @@ export function movePivot(p, index, pivot, frame = 1) {
 export function removeLayer(p, index, frame = 1) {
   const removed = p.layers[index]
   writable(removed)
+  check(!removed.chain && !isPart(p, removed.id), 'Bake the IK chain before deleting this joint.')
   check(p.layers.length > 1, 'The last layer cannot be removed.')
   let next = p
   p.layers.forEach((row, i) => {
@@ -213,7 +291,22 @@ export function removeLayer(p, index, frame = 1) {
       })
     }
   })
-  return { ...next, layers: next.layers.filter((_, i) => i !== index) }
+  return {
+    ...next,
+    layers: next.layers
+      .filter((_, i) => i !== index)
+      .map(row =>
+        row.poseBook
+          ? {
+              ...row,
+              poseBook: row.poseBook.map(item => ({
+                ...item,
+                parts: item.parts.filter(part => part.id !== removed.id)
+              }))
+            }
+          : row
+      )
+  }
 }
 
 export function copyCel(cel) {
@@ -237,7 +330,10 @@ function remap(row, id, remapCel = cel => cel) {
 }
 
 export function copyLayer(row) {
-  return { ...remap(row, uid()), name: row.name.slice(0, 75) + ' copy', locked: false }
+  const { chain, poseBook, ...copy } = remap(row, uid())
+  if (chain)
+    copy.keys = Object.fromEntries(Object.entries(row.keys).map(([f, { ik, ...pose }]) => [f, pose]))
+  return { ...copy, name: row.name.slice(0, 75) + ' copy', locked: false }
 }
 export const linkCount = (row, cel) => Object.values(row.cels).filter(c => c.id === cel?.id).length
 
@@ -302,6 +398,27 @@ function literalColors(cel, palette) {
   return { ...cel, strokes }
 }
 
+function remapControls(row, ids, k = 1, dx = 0, dy = 0) {
+  if (row.chain) row.chain = { lower: ids.get(row.chain.lower), tip: ids.get(row.chain.tip) }
+  if (row.poseBook)
+    row.poseBook = row.poseBook.map(item => ({
+      ...item,
+      parts: item.parts
+        .filter(part => ids.has(part.id))
+        .map(part => ({
+          id: ids.get(part.id),
+          pose: scaleKey(part.pose, k, dx, dy)
+        }))
+    }))
+}
+function scaleKey(key, k, dx, dy) {
+  const posed = { ...key, x: k * key.x, y: k * key.y }
+  if (key.bend !== undefined) posed.bend = k * key.bend
+  if (key.ik) posed.ik = { ...key.ik, x: k * key.ik.x + dx, y: k * key.ik.y + dy }
+  if (key.ik?.polePoint) posed.ik.polePoint = key.ik.polePoint.map((n, i) => k * n + (i ? dy : dx))
+  return posed
+}
+
 // The template uses the project codec, including PNG deduplication and all
 // project safety checks. Do not take along camera, audio or unrelated layers.
 export function exportRig(p, index, frame = 1) {
@@ -312,11 +429,15 @@ export function exportRig(p, index, frame = 1) {
   const base = reparent(free, index, null, frame).layers[index]
   const ids = new Map(selected.map(row => [row.id, uid()]))
   temp.rigVersion = 1
+  if (p.fxStacks) temp.fxStacks = p.fxStacks.filter(s => selected.some(r => r.fxStack === s.id))
+  const variants = templatePalette(p, selected)
+  if (variants) Object.assign(temp, variants)
   temp.rigRoot = ids.get(root.id)
   temp.layers = selected.map(source => {
     const row = source === root ? { ...base, locked: root.locked } : source
-    const result = remap(row, ids.get(row.id), c => literalColors(c, p.palette))
+    const result = remap(row, ids.get(row.id), c => (variants ? c : literalColors(c, p.palette)))
     result.parent = ids.get(row.parent) ?? null
+    remapControls(result, ids)
     result.mask = ids.get(row.mask) ?? null
     if (!result.mask) result.invert = false
     return result
@@ -347,8 +468,9 @@ export function importRig(p, text, at = 0) {
   const k = Math.min(p.width / tpl.width, p.height / tpl.height)
   const dx = (p.width - tpl.width * k) / 2,
     dy = (p.height - tpl.height * k) / 2
+  const colors = importPalette(p, tpl)
   function adapt(original) {
-    const cel = literalColors(original, tpl.palette)
+    const cel = colors ? colors.adapt(original) : literalColors(original, tpl.palette)
     if (!fit) return cel
     check(
       !cel.image && !cel.art,
@@ -356,8 +478,18 @@ export function importRig(p, text, at = 0) {
     )
     return {
       ...cel,
+      ...(cel.strip && {
+        strip: {
+          ...cel.strip,
+          middleX: cel.strip.middleX * k,
+          middleY: cel.strip.middleY * k,
+          tipX: cel.strip.tipX * k,
+          tipY: cel.strip.tipY * k
+        }
+      }),
       strokes: cel.strokes.map(s => ({
         ...s,
+        ...(s.gap && { gap: Math.max(1, Math.min(20, Math.round(k * s.gap))) }),
         size: Math.max(1, Math.min(150, k * s.size)),
         points: s.points.map(([x, y, pressure]) => [x * k + dx, y * k + dy, pressure])
       }))
@@ -366,14 +498,13 @@ export function importRig(p, text, at = 0) {
   const added = tpl.layers.map(source => {
     const row = remap(source, ids.get(source.id), adapt)
     row.parent = ids.get(source.parent) ?? null
+    remapControls(row, ids, k, dx, dy)
     row.mask = ids.get(source.mask) ?? null
     if (fit) {
       if (row.pivot) row.pivot = { x: k * row.pivot.x + dx, y: k * row.pivot.y + dy }
       row.keys = Object.fromEntries(
         Object.entries(row.keys).map(([f, key]) => {
-          const posed = { ...key, x: k * key.x, y: k * key.y }
-          if (key.bend !== undefined) posed.bend = k * key.bend
-          return [f, posed]
+          return [f, scaleKey(key, k, dx, dy)]
         })
       )
     }
@@ -381,7 +512,15 @@ export function importRig(p, text, at = 0) {
   })
   const layers = [...p.layers]
   layers.splice(at, 0, ...added)
-  const project = { ...p, length: Math.max(p.length, tpl.length), layers }
+  const project = { ...(colors?.project || p), length: Math.max(p.length, tpl.length), layers }
+  if (tpl.fxStacks?.length) {
+    const map = new Map(tpl.fxStacks.map(s => [s.id, uid()]))
+    project.fxStacks = [
+      ...(project.fxStacks || []),
+      ...tpl.fxStacks.map(s => ({ ...s, id: map.get(s.id) }))
+    ]
+    for (const row of added) if (row.fxStack) row.fxStack = map.get(row.fxStack)
+  }
   parseProject(serialize(project))
   return { project, index: at + root }
 }

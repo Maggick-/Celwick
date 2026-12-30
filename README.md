@@ -1,46 +1,43 @@
 # Celwick
 
-An open-source desktop editor for short 2D animation. Draw each pose, reuse a rig, time a performance against a WAV, and animate the camera in the same shot. Celwick works offline on local project files.
+An open-source desktop editor for 2D animation on Windows and macOS. Draw poses, animate a cutout rig, synchronize dialogue, and assemble shots in a local sequence. The editor works offline. The source is [MIT licensed](LICENSE).
 
-**0.5 preview** · [Download](https://github.com/Maggick-/Celwick/releases/tag/v0.5.0-preview.1) · [Feature guide](docs/FEATURES.md) · [Roadmap](ROADMAP.md) · [Research](docs/RESEARCH.md) · [MIT license](LICENSE)
+**[Download 1.0 release candidate](https://github.com/Maggick-/Celwick/releases/tag/v1.0.0-rc.1)** · [Feature guide](docs/FEATURES.md) · [Five-second review movie](https://github.com/Maggick-/Celwick/releases/download/v1.0.0-rc.1/Over-the-pass.webm) · [Roadmap](ROADMAP.md) · [Research](docs/RESEARCH.md)
 
-![Across the Ravine mid-leap, with separate drawing exposures, camera keys and layer controls](docs/ravine.png)
+![Celwick with an animated wrist pinned to a cable car strap](docs/cable.png)
 
 ## Get the desktop editor
 
-| Computer | Download | Launch |
+| Computer | Downloads | Status |
 | --- | --- | --- |
-| Windows x64 | [Windows ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/Celwick-0.5.0-win32-x64.zip) | Extract the whole folder and open `Celwick.exe` inside it. |
-| Apple silicon Mac | [Apple silicon ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/Celwick-0.5.0-darwin-arm64.zip) | Extract the archive and open `Celwick.app`. |
-| Intel Mac | [Intel ZIP](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/Celwick-0.5.0-darwin-x64.zip) | Extract the archive and open `Celwick.app`. |
+| Windows x64 | [Portable ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.0.0-rc.1/Celwick-1.0.0-rc.1-win32-x64.zip) · [Setup](https://github.com/Maggick-/Celwick/releases/download/v1.0.0-rc.1/Celwick-1.0.0-rc.1-win32-x64-Setup.exe) | Extract the full folder and open `Celwick.exe`. The portable app passed local testing. The installer compiled and awaits a clean install test. |
+| Apple silicon Mac | [Mac arm64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.0.0-rc.1/Celwick-1.0.0-rc.1-darwin-arm64.zip) | Experimental. Archive structure and architecture checked on Windows. |
+| Intel Mac | [Mac x64 ZIP](https://github.com/Maggick-/Celwick/releases/download/v1.0.0-rc.1/Celwick-1.0.0-rc.1-darwin-x64.zip) | Experimental. Archive structure and architecture checked on Windows. |
 
-All builds are unsigned previews. The packaged Windows app passed the native file, export and close tests. The experimental Mac bundles were assembled on Windows. Both archives passed checks for processor architecture, executable permissions, framework links and app contents. They have not been launch-tested on macOS or notarized. If an unsigned package is blocked, use the [source instructions](#build-from-source).
+**All builds are unsigned.** Mac packages have not been launched on macOS or notarized. If your system blocks a candidate, use the [source build](#build-from-source). Review the [validation report](docs/VALIDATION.md) and [checksums](https://github.com/Maggick-/Celwick/releases/download/v1.0.0-rc.1/SHA256SUMS.txt).
 
-[SHA-256 checksums](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/SHA256SUMS.txt) · [Two-second WebM sample](https://github.com/Maggick-/Celwick/releases/download/v0.5.0-preview.1/Across-the-Ravine.webm)
+**Keep your originals.** Opening version 1 or 2 projects migrates them to version 3 in memory. Save to a new file. The older editors cannot read version 3. **File → Recover a scene…** lists up to ten recent sessions stored on this device. Use named project files as your primary copies.
 
-## Try five short shots
+## Try the new tools
 
-**Windward** opens on a fresh installation. Press **Space** to play. Use **File** to open any example. Save a named project to keep your changes.
-
-| Open this example | Try this |
+| Workflow | First exercise |
 | --- | --- |
-| [Windward](docs/editor.png) | Hide Scarf and replay. The birds update every four frames, the scarf every two. Press **N** to compare adjacent drawings on the selected layer. |
-| Wind at the Window | Shift-drag curtain exposures 5–9 and press **Alt + →**. Undo, set In and Out and try half speed. Open **X-sheet** for a vertical view. |
-| Sidelong Glance | Pick Mouth and open **Rig**. Use **1** or **2** to swap a linked drawing. Choose **Detach** before making a one-off change. Try rotating Head around its neck pivot. |
-| Sync check | Listen for the two clicks and watch frames 13 and 85. Import a local WAV with **Audio** to try a different recording. Shift-click the waveform for markers. |
-| Across the Ravine | Try frame 23. Pick Fox coat in the Palette, then use the pencil to recolor every pose. Press **C** and inspect the camera curve at frame 10. |
+| [Dialogue and timing](docs/PERFORMANCE.md) | In **Sidelong Glance**, select Mouth and open **Cues… → Try sample**. Review replacements and protect hand edits with **Pin**. Add two WAVs and mix them for WebM. |
+| [Character animation](docs/CHARACTER.md) | Open **Cable Car** at frame 13. Flip the elbow pole, match FK, save a pose and inspect the path. Wrist and strap use matching keys. |
+| [Drawing cleanup](docs/FINISH.md) | Open [Silk.json](docs/Silk.json) as a project. On the Silk layer choose **A → Bend strip** and bake a six-drawing cloth loop. |
+| [Sequence editing](docs/SEQUENCE.md) | Press **Q → Try example**. Trim or move the three cuts, add notes and export a review movie or a batch of PNGs. |
+| [Compositing](docs/SEQUENCE.md#composite-and-hand-off-an-illustration) | Use **Layer FX → Effect groups** to share a lighting pass. Export the current frame as OpenRaster to hand it to a paint artist. |
 
-![Mouth drawings, parent links, pivots and template controls in Sidelong Glance](docs/rig.png)
+![The three-shot example with a trim inspector and linked sources](docs/sequence.png)
 
 ## Animate from scratch
 
-1. **File → New scene** sets the canvas, duration, frame rate and background. Draw with **B**. Choose Paint to color underneath ink. Use **A** to select a stroke, then drag a point.
-2. Each cel holds until the next exposure. **F7** starts a blank and **F6** duplicates. Step 2 advances on twos. The drawing track stays independent of motion keys.
-3. Import artwork or add layers. **V** moves the selected layer. **K** toggles a motion key. Rig controls parenting, pivots and saved drawings. Layer FX controls alpha masks, blend modes and camera parallax.
-4. Press **Ctrl/⌘ S** to save. Export a still PNG, a ZIP of numbered PNGs, or a WebM with optional Opus audio. The export uses the full shot, original fps and camera framing.
-5. See **Help → Keyboard shortcuts** and the [complete control guide](docs/FEATURES.md).
+1. **File → New scene** sets the canvas, duration, fps and background. Draw with **B**. Paint goes beneath ink. Choose **A** to edit a stroke.
+2. Each cel holds until the next exposure. **F7** starts a blank and **F6** duplicates. Step 2 advances on twos. Shift-drag a range across layers, then use **Alt + →** to shift one frame.
+3. Press **V** to move a layer or **C** for the camera. **K** toggles a key. Open **Rig** for parenting, pivots and saved drawings. **Space** plays the shot.
+4. **Ctrl/⌘ S** saves the scene. **X** opens export. **Help → Customize shortcuts** changes letter commands. See the [complete inventory](docs/FEATURES.md).
 
-**Project compatibility.** Version 1 files migrate on open. Save a separate copy in the version 2 format before continuing. Keep named files for different shots. Local recovery has one slot. This preview supports up to 480 frames, 48 layers, one audio track, 32 MiB per project and 128 MiB per export. Lip sync uses manual drawing swaps. No automatic phoneme detection or inverse kinematics is included.
+The candidate supports 480 frames, 48 layers, two WAV tracks and 32 MiB per scene. Boards store up to 64 cuts in 96 MiB. Desktop PNG archives stream to disk up to the ZIP32 limit. Other exports support 128 MiB. Mouth cues come from manual timing or CSV, JSON and Rhubarb files. Speech recognition is external.
 
 ## Build from source
 
@@ -56,11 +53,14 @@ npm start
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Run the project, transform, timing, audio and export tests. |
-| `npm run test:studio` | Exercise six end-to-end workflows with an installed Google Chrome and temporary loopback servers. |
+| `npm run test:studio` | Exercise eleven end-to-end workflows with an installed Google Chrome and temporary loopback servers. |
 | `npm run test:desktop` | Test the real Electron shell with isolated user data and controlled native dialog responses. Set `CELWICK_TEST_APP` to an executable to test a packaged build. |
 | `npm run preview` | Serve the renderer at [127.0.0.1:8758](http://127.0.0.1:8758/) for local Chrome development. |
-| `npm run package` | Build for the host in `dist/0.5.0/`. On a Mac, append `-- x64` to target Intel. |
+| `npm run package` | Build for the host in `dist/1.0.0-rc.1/`. On a Mac, append `-- x64` to target Intel. |
 | `npm run package:mac-preview` | After packaging on Windows x64, assemble both experimental Mac ZIPs from checked Electron distributions. Requires Python 3. Set `PYTHON` to its path if needed. |
+| `npm run profile` | Measure render submission, frame pacing and JS heap samples on the fox scene. |
+| `npm run package:windows-zip` | Archive the packaged Windows x64 app and verify it with Python 3. |
+| `npm run package:installer` | Build a native installer. See [toolchain and signing instructions](docs/INSTALLERS.md). |
 | `npm run format` | Apply the repository's formatting conventions. |
 
 ## Contributing

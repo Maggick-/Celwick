@@ -75,6 +75,123 @@
 #timingRange button:not(:disabled) {
   color: inherit;
 }
+#rangeMotion[aria-pressed='true'],
+#cuePin[aria-pressed='true'] {
+  background: #78c9b62b;
+  color: #a7eedc !important;
+}
+.cuePinMark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 3px;
+  border-radius: 1px;
+  background: #83dfc4;
+  pointer-events: none;
+}
+#cueEditor {
+  width: min(760px, 95vw);
+  padding: 23px;
+}
+#cueEditor p {
+  color: var(--dim);
+  line-height: 1.5;
+}
+#cueTarget {
+  margin: 5px 0 16px;
+}
+#cueEditor input,
+#cueEditor select {
+  height: 30px !important;
+  font-size: 12px !important;
+}
+#cueEditor input[type='checkbox'] {
+  height: 16px !important;
+  width: 16px;
+  margin: 0;
+}
+.cueSource {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cueSource input {
+  width: 62px;
+  margin-left: 3px;
+}
+#cueSample {
+  color: var(--gold);
+  margin-right: auto;
+}
+.cueGrid {
+  display: grid;
+  grid-template-columns: minmax(135px, 30%) 1fr;
+  gap: 16px;
+}
+#cueMap,
+#cueList {
+  max-height: 42vh;
+  min-width: 0;
+  overflow: auto;
+}
+#cueMap label {
+  display: block;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+  margin-bottom: 10px;
+}
+#cueMap select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+#cueList table {
+  width: 100%;
+  background: var(--well);
+  border-spacing: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+#cueList td,
+#cueList th {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+#cueList td:nth-child(n + 3) {
+  max-width: 165px;
+  overflow-wrap: anywhere;
+}
+#cueList th {
+  position: sticky;
+  top: 0;
+  background: #373b42;
+}
+#cueStatus {
+  flex: 1;
+  color: #a7eedc;
+}
+#cueEditor .warn,
+#cueEditor #cueStatus.warn {
+  color: #ff9987;
+}
+#cueEditor .conflict {
+  color: var(--gold);
+}
+@media (max-width: 970px) {
+  #holdInfo {
+    display: none;
+  }
+  #timingBar {
+    gap: 5px;
+  }
+}
+@media (max-width: 820px) {
+  #timingBar {
+    overflow-x: auto;
+  }
+}
 #reviewBounds {
   margin-left: auto;
   gap: 3px;

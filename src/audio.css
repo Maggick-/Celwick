@@ -1,7 +1,7 @@
 #audioBar {
-  flex: 0 0 54px;
+  flex: none;
   min-width: 0;
-  height: 54px;
+  height: auto;
   overflow: hidden;
   background: #1c2025;
   border-bottom: 1px solid #131518;
@@ -51,7 +51,8 @@
 .audioTools #audioMute {
   min-width: 58px;
 }
-#audioOffset {
+#audioOffset,
+#audioGain {
   height: 22px;
   width: 74px;
   padding: 1px 5px;
@@ -59,6 +60,51 @@
   font:
     11px/1.2 ui-monospace,
     monospace;
+}
+#audioGain {
+  width: 42px;
+}
+.audioTools {
+  padding-right: 6px;
+  white-space: nowrap;
+}
+.audioTools button,
+.audioTools label {
+  flex-shrink: 0;
+}
+#audioBar:has([data-sound='audio2']) .audioLane {
+  height: 21px;
+}
+.audioRow + .audioRow {
+  border-top: 1px solid #14171b;
+}
+button.audioInfo {
+  display: block;
+  height: 21px;
+  text-align: left;
+  border-radius: 0;
+}
+button.audioInfo[aria-pressed='true'] {
+  background: #293737;
+  color: #93dccc;
+}
+@media (max-width: 990px) {
+  .audioName {
+    flex: 1;
+    min-width: 0;
+  }
+  .audioTools {
+    gap: 2px;
+  }
+  .audioTools #audioRemove {
+    margin: 0;
+  }
+}
+@media (max-width: 815px) {
+  .audioName,
+  .audioTools label[for='audioOffset'] {
+    display: none;
+  }
 }
 #audioRemove {
   margin: 0 9px 0 auto;

@@ -3,6 +3,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { pathToFileURL } = require('node:url')
+const { begin } = require('./output.cjs')
 
 const source = path.join(__dirname, '..', 'src')
 const entry = path.join(source, 'index.html')
@@ -10,6 +11,8 @@ const entryURL = pathToFileURL(entry).href
 const mac = process.platform === 'darwin'
 const projects = ['celwick', 'json']
 const formats = new Map([
+  ['celboard', 'Celwick sequence'],
+  ['ora', 'OpenRaster frame'],
   ['celwick', 'Celwick project'],
   ['json', 'JSON project'],
   ['png', 'PNG image'],
@@ -87,6 +90,58 @@ ipcMain.handle('file:save', async (event, { name, data }) => {
   return true
 })
 
+// The renderer only receives a session token. An OS file picker is required
+// for every new destination and only the owning editor can write to it.
+const writers = new Map()
+function discard(id) {
+  const writer = writers.get(id)
+  writers.delete(id)
+  return writer?.output?.cancel().catch(err => console.error('Export cleanup failed', err.message))
+}
+ipcMain.handle('zip:start', async (event, name) => {
+  const win = caller(event),
+    id = win.id
+  if (typeof name !== 'string' || extension(name) !== 'zip' || writers.has(id))
+    throw Error('Invalid or busy archive export.')
+  const writer = { token: randomUUID() }
+  writers.set(id, writer)
+  try {
+    const result = await dialog.showSaveDialog(win, {
+      title: 'Export PNG sequence',
+      defaultPath: path.basename(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_'),
+      filters: [{ name: 'PNG sequence', extensions: ['zip'] }],
+      properties: ['createDirectory', 'showOverwriteConfirmation']
+    })
+    if (result.canceled) {
+      writers.delete(id)
+      return null
+    }
+    if (extension(result.filePath) !== 'zip') throw Error('Save with the extension .zip')
+    writer.output = await begin(result.filePath)
+    if (writers.get(id) !== writer) {
+      await writer.output.cancel()
+      return null
+    }
+    return writer.token
+  } catch (err) {
+    writers.delete(id)
+    throw err
+  }
+})
+ipcMain.handle('zip:write', async (event, token, chunk) => {
+  const writer = writers.get(caller(event).id)
+  if (!writer?.output || writer.token !== token) throw Error('Unknown archive.')
+  return writer.output.append(chunk)
+})
+ipcMain.handle('zip:end', async (event, token, save) => {
+  const id = caller(event).id,
+    writer = writers.get(id)
+  if (!writer?.output || writer.token !== token) throw Error('Unknown archive.')
+  writers.delete(id)
+  if (save === true) await writer.output.commit()
+  else await writer.output.cancel()
+})
+
 function createWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
   const win = new BrowserWindow({
@@ -105,6 +160,22 @@ function createWindow() {
       webSecurity: true,
       webviewTag: false
     }
+  })
+  const windowId = win.id
+  win.on('closed', () => discard(windowId))
+  let lastRestart = 0
+  win.webContents.on('render-process-gone', (_event, details) => {
+    discard(windowId)
+    if (win.isDestroyed() || details.reason === 'clean-exit') return
+    if (Date.now() - lastRestart < 30000) {
+      dialog.showErrorBox('Editor stopped twice', 'Relaunch Celwick to recover the last local snapshot.')
+      return
+    }
+    lastRestart = Date.now()
+    win.loadFile(entry).catch(() => {})
+  })
+  win.webContents.on('did-start-navigation', (_e, _url, inPlace, main) => {
+    if (main && !inPlace) discard(windowId)
   })
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-frame-navigate', event => event.preventDefault())

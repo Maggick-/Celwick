@@ -1,4 +1,5 @@
 import { encodeOpus } from './opus.js'
+import { hasSound } from './audio.js'
 
 // Local exports use a private canvas so neither zoom nor the playhead can leak
 // into the result. Keep output within the desktop bridge's single-file limit.
@@ -46,11 +47,13 @@ function crc32(data) {
   return (crc ^ 0xffffffff) >>> 0
 }
 
-function packedZip(entries) {
-  const local = [],
-    directory = []
-  let offset = 0
-  for (const { name, data } of entries) {
+export async function writeZip(entries, append, signal) {
+  const directory = []
+  let offset = 0,
+    count = 0
+  for await (const { name, data } of entries) {
+    signal?.throwIfAborted()
+    if (++count >= 65535) throw Error('Too many frames for a ZIP.')
     const label = utf8.encode(name)
     const header = new DataView(new ArrayBuffer(30))
     header.setUint32(0, 0x04034b50, true)
@@ -66,16 +69,17 @@ function packedZip(entries) {
     new Uint8Array(record.buffer).set(new Uint8Array(header.buffer, 4), 6)
     record.setUint32(42, offset, true)
     directory.push(new Uint8Array(record.buffer), label)
-    local.push(new Uint8Array(header.buffer), label, data)
+    await append(join([new Uint8Array(header.buffer), label, data]))
     offset += header.byteLength + label.length + data.length
   }
   const end = new DataView(new ArrayBuffer(22))
   end.setUint32(0, 0x06054b50, true)
-  end.setUint16(8, entries.length, true)
-  end.setUint16(10, entries.length, true)
+  end.setUint16(8, count, true)
+  end.setUint16(10, count, true)
   end.setUint32(12, sizeOf(directory), true)
   end.setUint32(16, offset, true)
-  return join([...local, ...directory, new Uint8Array(end.buffer)])
+  signal?.throwIfAborted()
+  await append(join([...directory, new Uint8Array(end.buffer)]))
 }
 
 // WebM element IDs and layout: https://www.webmproject.org/docs/container/
@@ -127,11 +131,14 @@ function muxWebM({ width, height, fps, length }, codec, chunks, soundtrack) {
     element(0x4287, uint(4)),
     element(0x4285, uint(2))
   )
+  // WebM timestamps count ticks. Half-millisecond ticks represent the Opus
+  // encoder's 6.5 ms delay exactly, even when decoders quantize to track time.
+  const tickNs = 500_000
   const duration = new DataView(new ArrayBuffer(8))
-  duration.setFloat64(0, (length * 1000) / fps)
+  duration.setFloat64(0, (length * 1e9) / (fps * tickNs))
   const info = element(
     0x1549a966,
-    element(0x2ad7b1, uint(1_000_000)),
+    element(0x2ad7b1, uint(tickNs)),
     element(0x4489, new Uint8Array(duration.buffer)),
     element(0x4d80, utf8.encode('Celwick')),
     element(0x5741, utf8.encode('Celwick'))
@@ -155,11 +162,11 @@ function muxWebM({ width, height, fps, length }, codec, chunks, soundtrack) {
   // until the final join to avoid copying them once per level of nesting.
   const clusters = []
   for (const { timestamp, key, bytes, audio, padding } of chunks) {
-    const ms = Math.round(timestamp / 1000)
-    if (key) clusters.push({ ms, parts: [element(0xe7, uint(ms))] })
+    const tick = Math.round((timestamp * 1000) / tickNs)
+    if (key) clusters.push({ tick, parts: [element(0xe7, uint(tick))] })
     const cluster = clusters.at(-1)
-    if (!cluster || ms - cluster.ms > 32767) throw new Error('Missing video keyframe.')
-    const delta = ms - cluster.ms
+    if (!cluster || tick - cluster.tick > 32767) throw new Error('Missing video keyframe.')
+    const delta = tick - cluster.tick
     const block = Uint8Array.of(audio ? 0x82 : 0x81, delta >>> 8, delta & 255, key || audio ? 0x80 : 0)
     if (padding) {
       // Opus ends on a packet boundary. Trim the final packet to the exact
@@ -193,10 +200,10 @@ function muxWebM({ width, height, fps, length }, codec, chunks, soundtrack) {
   const cueTable = start =>
     element(
       0x1c53bb6b,
-      ...clusters.map(({ ms, offset }) =>
+      ...clusters.map(({ tick, offset }) =>
         element(
           0xbb,
-          element(0xb3, uint(ms)),
+          element(0xb3, uint(tick)),
           element(0xb7, element(0xf7, uint(1)), element(0xf1, uint(start + offset, 4)))
         )
       )
@@ -227,7 +234,7 @@ async function encoderConfig({ width, height, fps }) {
 async function video(project, ctx, draw, signal, progress, includeAudio) {
   const config = await encoderConfig(project)
   const soundtrack =
-    includeAudio && project.audio ? await encodeOpus(project, signal, n => progress(n * 0.1)) : null
+    includeAudio && hasSound(project) ? await encodeOpus(project, signal, n => progress(n * 0.1)) : null
   signal?.throwIfAborted()
   const chunks = []
   let error,
@@ -296,10 +303,12 @@ export async function exportScene({
   render,
   signal,
   progress = () => {},
-  includeAudio = !project.audio?.muted
+  append,
+  entryName,
+  includeAudio = hasSound(project)
 }) {
   signal?.throwIfAborted()
-  if (!['png', 'zip', 'webm'].includes(format)) throw new Error('Unsupported export format.')
+  if (!['png', 'zip', 'webm', 'ora'].includes(format)) throw new Error('Unsupported export format.')
   const { width, height, length } = project
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -327,26 +336,68 @@ export async function exportScene({
     let data
     if (format === 'png') {
       data = await png(frame)
-    } else if (format === 'zip') {
-      const entries = []
+    } else if (format === 'zip' || format === 'ora') {
+      const chunks = []
       let total = 0
-      for (let n = 1; n <= length; n++) {
-        const bytes = await png(n)
-        total += bytes.length
-        checkSize(total)
-        entries.push({ name: 'frame-' + numbered(n) + '.png', data: bytes })
-        if (n < length) progress(n / length)
+      async function* entries() {
+        for (let n = 1; n <= length; n++) {
+          const bytes = await png(n)
+          yield { name: entryName?.(n) || 'frame-' + numbered(n) + '.png', data: bytes }
+          if (n < length) progress(n / length)
+        }
       }
-      signal?.throwIfAborted()
-      data = packedZip(entries)
+      const layers =
+        format === 'ora'
+          ? (await import('./openraster.js')).openRaster(project, frame, ctx, signal, progress)
+          : entries()
+      await writeZip(
+        layers,
+        append ||
+          (chunk => {
+            checkSize((total += chunk.length))
+            chunks.push(chunk)
+          }),
+        signal
+      )
+      if (!append) data = join(chunks)
     } else {
       data = await video(project, ctx, draw, signal, progress, includeAudio)
     }
     signal?.throwIfAborted()
     progress(1)
-    const suffix = format === 'png' ? '-' + numbered(frame) + '.png' : '.' + format
+    const suffix = (['png', 'ora'].includes(format) ? '-' + numbered(frame) : '') + '.' + format
     return { name: stem + suffix, data }
   } finally {
     canvas.width = canvas.height = 0
+  }
+}
+// PNG archives stream to the native writer with at most one frame awaiting
+// acknowledgement. In the browser and for small formats use the download API.
+export async function deliver(options, saveFile, bridge = window.celwick) {
+  const { signal, format, project } = options
+  if (format !== 'zip' || !bridge?.startZip) {
+    const file = await exportScene(options)
+    signal?.throwIfAborted()
+    return (await saveFile(file)) ? file.name : null
+  }
+  const name = fileStem(project.name) + '.zip'
+  const token = await bridge.startZip(name)
+  if (!token) return null
+  try {
+    await exportScene({
+      ...options,
+      append: async chunk => {
+        for (let i = 0; i < chunk.length; i += 4194304) {
+          signal?.throwIfAborted()
+          await bridge.writeZip(token, chunk.slice(i, i + 4194304))
+        }
+      }
+    })
+    signal?.throwIfAborted()
+    await bridge.endZip(token, true)
+    return name
+  } catch (error) {
+    await bridge.endZip(token, false).catch(() => {})
+    throw error
   }
 }
