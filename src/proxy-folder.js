@@ -83,7 +83,7 @@ export async function updateProxies(board, signal, progress, folder, render = pr
       const step = (v = 0) => progress((i + v) / work.length, title)
       step()
       const audio = project ? null : waveBytes(board.stem.track)
-      const recipe = await digest(project ? 'Celwick 1.7 WebM ' + serialize(project) : audio)
+      const recipe = await digest(project ? 'Celwick 2.1 WebM ' + serialize(project) : audio)
       const suffix = project ? '.webm' : '.wav'
       const prefix = 'cw-' + recipe + '-'
       let key = verified.get(prefix + suffix)

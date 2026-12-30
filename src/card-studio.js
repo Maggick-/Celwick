@@ -1,4 +1,16 @@
+import { setWarnings } from './sets18-board.js'
+import { checkInputs } from './templates21.js'
+import { setupSets } from './sets18-ui.js'
+import { localPoint } from './sets18.js'
+import { takeAt } from './camera20.js'
+import { setupCamera } from './camera20-ui.js'
+import { setupSpace } from './space19-ui.js'
+import { setupExchange } from './exchange21-ui.js'
 import {
+  identify,
+  worldCard,
+  baseEyeAt,
+  remapCard,
   limits,
   validateStage,
   coverMove,
@@ -37,7 +49,11 @@ const html = `
 <button id="csAudit" title="Save four camera views as PNG">4 views</button></div>
 <canvas id="csMap" aria-label="Top view. Drag a card or the camera to reposition."></canvas>
 </div>
-<section class="csRail">
+<section class="csRail csInspector">
+<div id="csTabs" role="group" aria-label="Stage tools">
+<button id="csTabEdit" data-tool="Edit">Edit</button><button id="csTabSets" data-tool="Sets">Sets</button><button id="csTabSpace" data-tool="Space">Space</button><button id="csTabCamera" data-tool="Camera">Camera</button><button id="csTabOutput" data-tool="Output">Output</button>
+</div>
+<div id="csEdit">
 <div id="csDetails">
 <h3>Selected card</h3>
 <input id="csName" maxlength="90" aria-label="Card name">
@@ -51,7 +67,7 @@ const html = `
 <details><summary>Surfaces and animation</summary><div class="csPair" id="csExtra"></div>
 <div class="csRow"><button id="csGlow">Glow mask…</button><button id="csSide">Side…</button><button id="csTop">Top…</button></div></details>
 <hr></div>
-<h3>Stage camera</h3>
+<h3>Stage camera</h3><div id="csTakeNotice" hidden></div>
 <div class="csPair" id="csLens"></div>
 <div class="csPair"><label>Motion<select id="csPreset"><option value="">Preset…</option><option value="truck">Truck</option><option value="push">Dolly in</option><option value="arc">Arc</option><option value="still">Freeze</option></select></label>
 <label>Outgoing<select id="csEase"><option value="ease">Ease</option><option value="linear">Linear</option><option value="hold">Hold</option></select></label></div>
@@ -59,6 +75,7 @@ const html = `
 <label class="inline"><input type="checkbox" id="csFollow">Carry cels with camera</label>
 <div class="csPair" id="csPlane"></div>
 <label class="inline"><input type="checkbox" id="csEnabled">Show card stage</label>
+</div><div id="csSets" hidden></div><div id="csSpace" hidden></div><div id="csCamera" hidden></div><div id="csOutput" hidden></div>
 </section></div>
 <div class="csFoot"><span role="status" id="csStatus"></span><button id="csCancel">Cancel</button><button id="csApply" class="primary">Apply set</button></div>
 <input type="file" multiple hidden id="csFiles" accept=".png,.jpg,.jpeg,.webp,.json">
@@ -116,7 +133,7 @@ function overhead(canvas, s, f, selected) {
     g.setLineDash([])
   }
   for (const [i, source] of s.cards.entries()) {
-    const c = cardAt(source, f)
+    const c = worldCard(s, source, f)
     if (!c.visible && selected !== i) continue
     const x = X(c.x),
       y = Y(c.z),
@@ -140,7 +157,7 @@ function overhead(canvas, s, f, selected) {
   g.fillText('TOP   /   1 m grid', 20, 32)
   g.font = '21px system-ui'
   g.fillText('Drag to place', 20, h - 17)
-  const c = cardAt(s.cards[selected], f)
+  const c = s.cards[selected] && worldCard(s, s.cards[selected], f)
   if (c) {
     g.fillStyle = '#ffc061'
     g.textAlign = 'right'
@@ -164,7 +181,7 @@ export function cardStudio(p, at, apply) {
   shot.width = p.width
   shot.height = p.height
   slider.max = p.length
-  let stage = p.stage || newStage(),
+  let stage = identify(p.stage || newStage()),
     index = 0,
     f = at,
     playing = false,
@@ -174,6 +191,13 @@ export function cardStudio(p, at, apply) {
     drag,
     surface
   const stack = []
+  let tool = 'Edit'
+  const panels = {}
+  function seek(frame) {
+    stop()
+    f = clamp(Math.round(frame), 1, p.length)
+    draw()
+  }
   const active = () => stage.cards[index]
   const msg = (text, bad = false) => {
     el('Status').textContent = text
@@ -185,8 +209,8 @@ export function cardStudio(p, at, apply) {
   }
   function preview(s = stage, n = f) {
     const mode = el('Mode').value
-    if (mode === 'flat') s = { ...s, keys: {}, eye: newStage().eye }
-    if (solo) s = { ...s, cards: s.cards.filter((_, i) => i === index) }
+    if (mode === 'flat') s = { ...s, keys: {}, eye: newStage().eye, cuts: undefined, optics: undefined }
+    if (solo) s = { ...s, cards: s.cards.map((c, i) => (i === index ? c : { ...c, visible: false })) }
     return {
       ...p,
       stage: s,
@@ -195,7 +219,7 @@ export function cardStudio(p, at, apply) {
     }
   }
   function draw() {
-    paint(shot.getContext('2d'), preview(), f)
+    exchange.paint(shot.getContext('2d'), preview(), f)
     plot = overhead(map, stage, f, index)
     el('Read').textContent = f + ' / ' + p.length
     const card = cardAt(active(), f)
@@ -219,11 +243,20 @@ export function cardStudio(p, at, apply) {
       'linear-gradient(transparent 46%,#777e8f 46% 54%,transparent 54%)'
     ].join(',')
     slider.value = f
-    const eye = eyeAt(stage, f)
+    const take = takeAt(stage, f)
+    const pinned = take !== stage
+    el('TakeNotice').hidden = !pinned
+    el('TakeNotice').textContent = pinned
+      ? 'Showing ' + take.name + '. Return to Working in Camera to edit.'
+      : ''
+    for (const input of el('Lens').querySelectorAll('input')) input.disabled = pinned
+    for (const id of ['Key', 'Ease', 'Preset']) el(id).disabled = pinned
+    const eye = baseEyeAt(take, f)
     for (const k of Object.keys(newStage().eye)) el('cam' + k).value = +eye[k].toFixed(3)
     el('Ease').value = eye.ease || 'ease'
     el('Key').textContent = stage.keys[f] ? '− Key ' + f : '+ Key ' + f
-    el('Prev').disabled = el('Next').disabled = !Object.keys(stage.keys).length
+    el('Prev').disabled = el('Next').disabled = pinned || !Object.keys(stage.keys).length
+    panels[tool]?.()
   }
   function cards() {
     const list = el('List'),
@@ -283,6 +316,7 @@ export function cardStudio(p, at, apply) {
     el('Play').textContent = 'Play'
   }
   function set(s, i = index, record = true) {
+    s = identify(s)
     validateStage(s, p.length)
     if (record) remember()
     stage = s
@@ -305,7 +339,7 @@ export function cardStudio(p, at, apply) {
     )
   }
   function camera(values, record = true) {
-    const next = { ...eyeAt(stage, f), ease: el('Ease').value, ...values }
+    const next = { ...baseEyeAt(stage, f), ease: el('Ease').value, ...values }
     if (!Object.keys(stage.keys).length) set({ ...stage, eye: next }, index, record)
     else set({ ...stage, keys: { ...stage.keys, [f]: next } }, index, record)
   }
@@ -425,7 +459,7 @@ export function cardStudio(p, at, apply) {
   picker('Open', 'Set', async ([file]) => {
     if (file.size > 32 * 1024 * 1024) throw Error('Choose a set under 32 MiB.')
     const data = JSON.parse(await file.text())
-    if (data.celwickSet !== 1) throw Error('Choose a Celwick .set.json file.')
+    if (![1, 2].includes(data.celwickSet)) throw Error('Choose a Celwick .set.json file.')
     const s = validateStage(data.stage)
     const keys = Object.fromEntries(Object.entries(s.keys).filter(([n]) => +n <= p.length))
     await install(trimSet(s, p.length))
@@ -433,14 +467,10 @@ export function cardStudio(p, at, apply) {
       msg('Camera keys beyond the scene duration were omitted.')
   })
   picker('Add', 'Files', async files => {
-    const add = await importSet(files, p)
+    const add = identify(await importSet(files, p))
     if (!active() || files.some(f => f.name.endsWith('.json'))) return install(add)
     const off = stage.images.length
-    const cards = add.cards.map(c => {
-      const next = { ...c }
-      for (const k of ['img', 'emit', 'top', 'side']) if (c[k] !== undefined) next[k] += off
-      return next
-    })
+    const cards = add.cards.map(c => remapCard(c, i => i + off))
     await install(
       { ...stage, cards: [...stage.cards, ...cards], images: [...stage.images, ...add.images] },
       stage.cards.length
@@ -467,6 +497,9 @@ export function cardStudio(p, at, apply) {
       cards[index] = {
         ...active(),
         [surface]: stage.images.length,
+        ...(surface === 'img' && active().sequence
+          ? { sequence: undefined, sequenceOnce: undefined, frames: 1 }
+          : {}),
         ...(['top', 'side'].includes(surface) ? { kind: 'box' } : {})
       }
       await install(cleanStage({ ...stage, cards, images: [...stage.images, data] }), index)
@@ -482,7 +515,10 @@ export function cardStudio(p, at, apply) {
     set(
       {
         ...stage,
-        cards: [...stage.cards, { ...c, keys: {}, x: c.x + 0.4, name: c.name.slice(0, 84) + ' copy' }]
+        cards: [
+          ...stage.cards,
+          { ...c, uid: crypto.randomUUID(), keys: {}, x: c.x + 0.4, name: c.name.slice(0, 84) + ' copy' }
+        ]
       },
       stage.cards.length
     )
@@ -531,7 +567,7 @@ export function cardStudio(p, at, apply) {
   })
   click('Key', () => {
     const keys = { ...stage.keys }
-    const eye = eyeAt(stage, f)
+    const eye = baseEyeAt(stage, f)
     if (keys[f]) delete keys[f]
     else keys[f] = { ...eye, ease: el('Ease').value }
     set({ ...stage, keys, ...(!Object.keys(keys).length ? { eye } : {}) })
@@ -551,12 +587,14 @@ export function cardStudio(p, at, apply) {
     if (playing) return stop()
     el('Play').textContent = 'Pause'
     playing = true
+    exchange.start()
     const start = performance.now(),
       first = f
     function tick(t) {
       if (!playing || !dlg.open) return
       const n = 1 + ((first - 1 + Math.max(0, Math.floor(((t - start) * p.fps) / 1000))) % p.length)
       if (n !== f) {
+        exchange.tick(f, n, p.length)
         f = n
         draw()
       }
@@ -568,8 +606,10 @@ export function cardStudio(p, at, apply) {
     stop()
     const hit = plot.hits.find(pt => Math.hypot(pt.x - e.offsetX * 2, pt.y - e.offsetY * 2) < 26)
     if (!hit) return
+    if (hit.i < 0 && takeAt(stage, f) !== stage)
+      return msg('Switch to Working in Camera before moving this view.')
     if (hit.i >= 0) index = hit.i
-    const pos = hit.i < 0 ? eyeAt(stage, f) : cardAt(active(), f)
+    const pos = hit.i < 0 ? baseEyeAt(stage, f) : worldCard(stage, active(), f)
     drag = { x: e.clientX, y: e.clientY, origin: pos, scale: plot.scale, cam: hit.i < 0, moved: false }
     map.setPointerCapture(e.pointerId)
     refresh()
@@ -584,7 +624,7 @@ export function cardStudio(p, at, apply) {
       z: clamp(drag.origin.z - ((e.clientY - drag.y) * 2) / drag.scale, -250, 250)
     }
     if (drag.cam) camera(delta, false)
-    else patch(delta, false)
+    else patch(localPoint(stage, active(), f, { ...drag.origin, ...delta }), false)
   }
   map.onlostpointercapture = () => {
     drag = null
@@ -618,7 +658,7 @@ export function cardStudio(p, at, apply) {
   shot.onpointerdown = e => {
     if (!active() || e.button !== 0) return
     stop()
-    const origin = cardAt(active(), f),
+    const origin = worldCard(stage, active(), f),
       start = place(e, origin)
     if (!start) return
     drag = { origin, start, moved: false }
@@ -631,8 +671,13 @@ export function cardStudio(p, at, apply) {
     if (!drag.moved) remember()
     drag.moved = true
     patch(
-      Object.fromEntries(
-        ['x', 'y', 'z'].map(k => [k, clamp(drag.origin[k] + here[k] - drag.start[k], -250, 250)])
+      localPoint(
+        stage,
+        active(),
+        f,
+        Object.fromEntries(
+          ['x', 'y', 'z'].map(k => [k, clamp(drag.origin[k] + here[k] - drag.start[k], -250, 250)])
+        )
       ),
       false
     )
@@ -642,7 +687,7 @@ export function cardStudio(p, at, apply) {
   }
   click('Save', () =>
     run(async () => {
-      const data = new TextEncoder().encode(JSON.stringify({ celwickSet: 1, stage: cleanStage(stage) }))
+      const data = new TextEncoder().encode(JSON.stringify({ celwickSet: 2, stage: cleanStage(stage) }))
       if (data.length > 32 * 1024 * 1024) throw Error('Set exceeds 32 MiB.')
       if (await saveFile({ name: p.name + '.set.json', data }))
         msg('Reusable set saved with camera keys and embedded textures.')
@@ -662,7 +707,10 @@ export function cardStudio(p, at, apply) {
         ['HIGH ANGLE', { y: eye.y + 1, pitch: eye.pitch + 9 }]
       ]
       for (const [i, [name, delta]] of views.entries()) {
-        const v = { ...preview(), stage: { ...stage, eye: { ...eye, ...delta }, keys: {} } }
+        const v = {
+          ...preview(),
+          stage: { ...stage, eye: { ...eye, ...delta }, keys: {}, cuts: undefined, optics: undefined }
+        }
         paint(shot.getContext('2d'), v, f)
         const x = (i % 2) * 640,
           y = Math.floor(i / 2) * 404,
@@ -686,6 +734,12 @@ export function cardStudio(p, at, apply) {
   )
   click('Cancel', () => dlg.close())
   click('Apply', () => {
+    checkInputs(stage)
+    const [warning] = setWarnings({
+      ...p,
+      stage: stage.cards.length ? stage : { ...stage, enabled: false }
+    })
+    if (warning && !window.confirm(warning + ' Apply with this warning?')) return
     const project = { ...p }
     if (stage.cards.length) project.stage = cleanStage(stage)
     else delete project.stage
@@ -699,7 +753,47 @@ export function cardStudio(p, at, apply) {
   const resize = new ResizeObserver(() => {
     if (dlg.open) plot = overhead(map, stage, f, index)
   })
+  const context = id => ({
+    root: el(id),
+    p,
+    stage: () => stage,
+    index: () => index,
+    frame: () => f,
+    active,
+    set,
+    patch,
+    install,
+    msg,
+    handle,
+    run,
+    draw,
+    seek,
+    preview,
+    stop,
+    dlg
+  })
+  panels.Sets = setupSets(context('Sets'))
+  panels.Space = setupSpace(context('Space'))
+  panels.Camera = setupCamera(context('Camera'))
+  const exchange = setupExchange(context('Output'))
+  panels.Output = exchange.refresh
+  function openTool(next) {
+    tool = next
+    for (const b of el('Tabs').children) {
+      const selected = b.dataset.tool === tool
+      b.setAttribute('aria-pressed', selected)
+      el(b.dataset.tool).hidden = !selected
+    }
+    el('Tabs').parentNode.scrollTop = 0
+  }
+  for (const b of el('Tabs').children)
+    b.onclick = handle(() => {
+      openTool(b.dataset.tool)
+      draw()
+    })
+  openTool(tool)
   dlg.onclose = () => {
+    exchange.dispose()
     stop()
     resize.disconnect()
     shot.width = 0

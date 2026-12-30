@@ -18,7 +18,7 @@ export async function planSequence(seq) {
     const { project: p } = span
     if (!sources.has(p)) {
       const data = serialize({ ...p, audio: undefined, audio2: undefined })
-      sources.set(p, await digest(['celwick-render-1.7.0', seq.width, seq.height, data].join('/')))
+      sources.set(p, await digest(['celwick-render-2.1.0', seq.width, seq.height, data].join('/')))
     }
   }
   for (const [index, span] of seq.spans.entries()) {

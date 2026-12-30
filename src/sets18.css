@@ -1,0 +1,93 @@
+#csSets p {
+  font-size: 12px;
+  line-height: 1.42;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+#csSets p:empty {
+  display: none;
+}
+#csSets #s18Alerts {
+  color: #ffa492;
+}
+#csSets #s18Location {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#csSets #s18Name {
+  overflow-wrap: anywhere;
+}
+#csSets #s18GroupPanel,
+#csSets #s18ContactPanel {
+  background: #21242c;
+  border-radius: 7px;
+  margin-top: 9px;
+  padding: 9px;
+}
+#csSets summary {
+  color: #b8d8ea;
+}
+#s18Members {
+  max-height: 155px;
+  overflow: auto;
+}
+#s18Members label.inline {
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+#s18Members input[type='checkbox'] {
+  flex-shrink: 0;
+}
+#csSets .csRow [hidden] {
+  display: none;
+}
+#setRevision {
+  width: min(94vw, 840px);
+}
+#setTargets {
+  overflow: auto;
+  max-height: 54vh;
+}
+#setTargets section {
+  background: #21242c;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+#setTargets canvas {
+  display: block;
+  width: 100%;
+  max-height: 215px;
+  object-fit: contain;
+  margin-top: 6px;
+  border-radius: 5px;
+  background: #111319;
+}
+#setTargets .inline {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#setTargets p {
+  margin: 6px 0 0;
+  color: #c7cad4;
+}
+#setTargets input {
+  accent-color: var(--gold);
+  height: 16px !important;
+}
+#setTargets .pair {
+  font-size: 12px;
+  color: var(--dim);
+  margin-top: 8px;
+}
+#setTargets .pair > div {
+  min-width: 0;
+}
+#setRevision p {
+  overflow-wrap: anywhere;
+}
+#sequence #cutSets {
+  padding: 0 6px;
+  font-size: 12px;
+}

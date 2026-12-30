@@ -33,13 +33,13 @@ jobs:
       - name: Test the native app on the host architecture
         run: npm run test:desktop
         env:
-          CELWICK_TEST_APP: ${{ github.workspace }}/dist/1.7.0-rc.1/Celwick-${{ matrix.target }}/${{ runner.os == 'macOS' && 'Celwick.app/Contents/MacOS/Celwick' || 'Celwick.exe' }}
+          CELWICK_TEST_APP: ${{ github.workspace }}/dist/2.1.0-rc.1/Celwick-${{ matrix.target }}/${{ runner.os == 'macOS' && 'Celwick.app/Contents/MacOS/Celwick' || 'Celwick.exe' }}
       - name: Build native installer
         run: npm run package:installer -- ${{ matrix.arch }}
       - name: Save installer
         uses: actions/upload-artifact@v7
         with:
-          path: dist/1.7.0-rc.1/Celwick-*-Setup.${{ runner.os == 'macOS' && 'pkg' || 'exe' }}
+          path: dist/2.1.0-rc.1/Celwick-*-Setup.${{ runner.os == 'macOS' && 'pkg' || 'exe' }}
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -48,11 +48,11 @@ jobs:
         run: npm run package:windows-zip
       - name: Preserve app bundle links and executable permissions
         if: runner.os == 'macOS'
-        working-directory: dist/1.7.0-rc.1
-        run: ditto -c -k --sequesterRsrc --keepParent Celwick-${{ matrix.target }}/Celwick.app Celwick-1.7.0-rc.1-${{ matrix.target }}.zip
+        working-directory: dist/2.1.0-rc.1
+        run: ditto -c -k --sequesterRsrc --keepParent Celwick-${{ matrix.target }}/Celwick.app Celwick-2.1.0-rc.1-${{ matrix.target }}.zip
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/1.7.0-rc.1/Celwick-1.7.0-rc.1-${{ matrix.target }}.zip
+          path: dist/2.1.0-rc.1/Celwick-2.1.0-rc.1-${{ matrix.target }}.zip
           archive: false
           if-no-files-found: error
           retention-days: 14

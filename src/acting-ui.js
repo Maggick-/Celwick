@@ -91,7 +91,8 @@ export function cardTrackEditor(p, index, f, commit) {
     </div>
     <p>Follow the crosshair as you scrub. The hidden layer can drive a gaze, hand or prop. Use 100% camera parallax on the character.</p>
     <p id="trackHint"></p>
-    <p>After moving the stage camera or changing the set, select the hidden layer and choose Refresh card track.</p>`,
+    <label class="inline"><input id="trackLive" type="checkbox">Follow camera and card edits live</label>
+    <p>Saved motion keys take over if a surface disappears. Turn off live tracking to bake the current motion.</p>`,
     '',
     q => commit(q, layerIndex),
     (ctx, q, n) => {
@@ -122,16 +123,22 @@ export function cardTrackEditor(p, index, f, commit) {
   p.stage.cards.forEach((c, i) => source.add(new Option(i + 1 + ' · ' + c.name, i)))
   if (old)
     source.value = String(
-      p.stage.cards[old.slot]?.name === old.name
-        ? old.slot
-        : p.stage.cards.findIndex(c => c.name === old.name)
+      old.uid
+        ? p.stage.cards.findIndex(c => c.uid === old.uid)
+        : p.stage.cards[old.slot]?.name === old.name
+          ? old.slot
+          : p.stage.cards.findIndex(c => c.name === old.name)
     )
   face.value = old?.face ?? 'main'
+  get('trackLive').checked = !old || !!old.live
   get('trackU').value = old?.u ?? 50
   get('trackV').value = old?.v ?? 50
-  get('trackHint').textContent = old
-    ? 'Replace all motion keys on this helper and reset its pivot. Check the card selection first.'
-    : 'Create one motion key per frame. The card rectangle is sampled independently of sprite changes and occlusion.'
+  get('trackHint').textContent =
+    old && source.selectedIndex < 0
+      ? 'Missing target. Select a replacement or cancel to keep the sampled motion.'
+      : old
+        ? 'Replace all motion keys on this helper and reset its pivot. Check the card selection first.'
+        : 'Create one motion key per frame. The card rectangle is sampled independently of sprite changes and occlusion.'
   apply.textContent = old ? 'Replace track' : 'Create track'
   function refresh() {
     const box = p.stage.cards[source.selectedIndex]?.kind === 'box'
@@ -141,7 +148,8 @@ export function cardTrackEditor(p, index, f, commit) {
       trackCard(p, index, source.selectedIndex, {
         u: get('trackU').valueAsNumber,
         v: get('trackV').valueAsNumber,
-        face: face.value
+        face: face.value,
+        live: get('trackLive').checked
       })
     )
   }

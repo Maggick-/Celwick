@@ -1,7 +1,7 @@
 {
   "name": "celwick",
   "productName": "Celwick",
-  "version": "1.7.0-rc.1",
+  "version": "2.1.0-rc.1",
   "description": "An open-source desktop studio for 2D animation.",
   "author": "Celwick contributors",
   "license": "MIT",
@@ -17,7 +17,7 @@
     "test": "node --test",
     "test:desktop": "node --test e2e/desktop.js",
     "test:editor": "node --test e2e/editor.js",
-    "test:studio": "node --test --test-concurrency=2 e2e/editor.js e2e/timing.js e2e/rig.js e2e/audio.js e2e/drawing.js e2e/ravine.js e2e/performance.js e2e/character.js e2e/finish.js e2e/sequence.js e2e/workspace.js e2e/poses11.js e2e/board12.js e2e/art13.js e2e/interchange.js e2e/lighting.js e2e/queue.js e2e/petal.js e2e/retakes.js e2e/ink.js e2e/acting.js e2e/editorial.js e2e/cards.js",
+    "test:studio": "node --test --test-concurrency=2 e2e/editor.js e2e/timing.js e2e/rig.js e2e/audio.js e2e/drawing.js e2e/ravine.js e2e/performance.js e2e/character.js e2e/finish.js e2e/sequence.js e2e/workspace.js e2e/poses11.js e2e/board12.js e2e/art13.js e2e/interchange.js e2e/lighting.js e2e/queue.js e2e/petal.js e2e/retakes.js e2e/ink.js e2e/acting.js e2e/editorial.js e2e/cards.js e2e/sets18.js e2e/space19.js e2e/camera20.js e2e/exchange21.js",
     "profile": "node scripts/profile.js",
     "package:installer": "node scripts/installer.js",
     "package:windows-zip": "node scripts/windows-zip.js",

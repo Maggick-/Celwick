@@ -33,6 +33,7 @@ import { firefly, doubleStrap } from './acting-demo.js'
 import { onionPanel } from './onion.js'
 import { ravineDemo } from './ravine.js'
 import { petalDemo } from './petal.js'
+import { lanternDemo } from './lantern21.js'
 import { harborDemo } from './tidewatch.js'
 import { finishPanel } from './finish-ui.js'
 import { effectEditor } from './effects.js'
@@ -104,6 +105,7 @@ const menus = {
     ['firefly', 'Open Firefly · Acting'],
     ['doubleStrap', 'Open Double Strap · Handoff'],
     ['petal', 'Open Petal'],
+    ['signal', 'Open The Signal · 2.5D'],
     ['harbor', 'Open Tidewatch · Cards'],
     ['ravine', 'Open Across the Ravine']
   ],
@@ -1069,6 +1071,7 @@ async function action(key) {
         'firefly',
         'doubleStrap',
         'petal',
+        'signal',
         'harbor',
         'ravine',
         'sync',
@@ -1118,8 +1121,9 @@ async function action(key) {
         cardStudio(project, frame, (p, f) => commit(p, index, f))
         break
       }
+      case 'signal':
       case 'harbor': {
-        const p = harborDemo()
+        const p = key === 'signal' ? lanternDemo() : harborDemo()
         await loadImages(p)
         replaceScene(p)
         scheduleDraft()

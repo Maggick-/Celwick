@@ -1,3 +1,12 @@
+import { worldCard, validateSets, trimSets } from './sets18.js'
+import { shapeFaces, validateSpace, trimSpace } from './space19.js'
+import { cameraAt, validateCamera, trimCamera } from './camera20.js'
+import { validateTemplates } from './templates21.js'
+export { worldCard }
+export const identify = s =>
+  s.cards.every(c => c.uid)
+    ? s
+    : { ...s, cards: s.cards.map(c => (c.uid ? c : { ...c, uid: crypto.randomUUID() })) }
 // Metres. +X right, +Y up, +Z away from the reference camera.
 // A plate is registered by its bottom centre. Re-depth preserves the
 // reference composition by scaling position and size along the view ray.
@@ -102,23 +111,39 @@ export function validateStage(s, length = 480) {
     }
     check(Number.isInteger(card.frames) && Number.isInteger(card.step))
   }
+  const ids = new Set()
+  for (const c of s.cards)
+    if (c.uid !== undefined) {
+      check(
+        typeof c.uid === 'string' && /^[\w-]{1,80}$/.test(c.uid) && !ids.has(c.uid),
+        'Invalid or duplicate card identifier.'
+      )
+      ids.add(c.uid)
+    }
+  validateSets(s, length)
+  validateSpace(s, length)
+  validateCamera(s, length)
+  validateTemplates(s)
   return s
+}
+export function remapCard(c, remap) {
+  const next = { ...c }
+  for (const k of ['img', 'side', 'top', 'emit']) if (c[k] !== undefined) next[k] = remap(c[k])
+  if (c.sequence) next.sequence = c.sequence.map(ref => (ref === null ? null : remap(ref)))
+  return next
 }
 export function cleanStage(s) {
   const idx = new Map(),
     images = []
-  const cards = s.cards.map(c => {
-    const next = { ...c }
-    for (const k of ['img', 'side', 'top', 'emit']) {
-      if (c[k] === undefined) continue
-      if (!idx.has(c[k])) {
-        idx.set(c[k], images.length)
-        images.push(s.images[c[k]])
+  const cards = s.cards.map(c =>
+    remapCard(c, i => {
+      if (!idx.has(i)) {
+        idx.set(i, images.length)
+        images.push(s.images[i])
       }
-      next[k] = idx.get(c[k])
-    }
-    return next
-  })
+      return idx.get(i)
+    })
+  )
   return { ...s, cards, images }
 }
 export const cardAxes = ['x', 'y', 'z', 'yaw', 'opacity', 'glow', 'w', 'h', 'd']
@@ -131,13 +156,16 @@ export function cardAt(c, f) {
 }
 export function trimSet(stage, length) {
   const trim = keys => Object.fromEntries(Object.entries(keys).filter(([k]) => Number(k) <= length))
+  stage = trimCamera(trimSpace(trimSets(stage, length), length), length)
   return {
     ...stage,
     keys: trim(stage.keys),
+    ...(stage.marks ? { marks: stage.marks.filter(m => m.frame <= length) } : {}),
     cards: stage.cards.map(c => (c.keys ? { ...c, keys: trim(c.keys) } : c))
   }
 }
-export function eyeAt(s, f) {
+export const eyeAt = cameraAt
+export function baseEyeAt(s, f) {
   return sample(s, f, Object.keys(initialEye()))
 }
 function sample(s, f, axes) {
@@ -159,6 +187,8 @@ export const focal = (width, fov = 54) => width / (2 * Math.tan((rad * fov) / 2)
 // Intersect the four image-corner rays with a fixed backdrop at each sampled
 // frame. This catches intermediate extremes on an arcing or tilting move.
 export function coverMove(stage, card, { width, height, length }) {
+  if (card.group || card.snap)
+    throw Error('In Sets, choose Independent and Free height before fitting a backdrop.')
   if (Object.keys(card.keys || {}).length) throw Error('Choose a static picture for a backdrop.')
   let left = Infinity,
     right = -Infinity,
@@ -296,16 +326,20 @@ export function surfaces(c, eye, f) {
       if (eye.y > c.y + h || eye.y < c.y) face(c.top ?? c.img, floor(w, d, eye.y > c.y + h ? h : 0), 'top')
     } else face(c.img, [at(-w, h, 0), at(w, h, 0), at(w, 0, 0), at(-w, 0, 0)])
   }
-  return out
+  return shapeFaces(out, c, eye, f)
 }
-export function stageFaces(s, eye, f, front) {
+export function stageFaces(s, eye, f, front, includeMattes = false) {
   return s.cards
-    .flatMap(c => (c.visible && c.front === front ? surfaces(c, eye, f) : []))
+    .flatMap((raw, index) => {
+      if (!raw.visible || raw.front !== front || (raw.matteOnly && !includeMattes)) return []
+      const c = worldCard(s, raw, f)
+      return c?.visible ? surfaces(c, eye, f).map(face => ({ ...face, index })) : []
+    })
     .filter(a => a.alpha > 0)
     .sort((a, b) => b.depth - a.depth)
 }
 export function motionPreset(s, length, type, frame) {
-  const cam = eyeAt(s, frame)
+  const cam = baseEyeAt(s, frame)
   const key = values => ({ ...cam, ...values, ease: 'ease' })
   if (type === 'still') return { ...s, eye: { ...cam }, keys: {} }
   if (length < 2) throw Error('Increase the scene duration for a moving camera.')

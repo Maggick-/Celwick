@@ -1,4 +1,5 @@
 import { blank, layer, drawing, clamp, parseProject, serialize } from './model.js'
+import { copyPlane } from './space19.js'
 
 const check = (ok, message) => {
   if (!ok) throw Error(message)
@@ -219,7 +220,7 @@ export function bakeParticles(p, index, recipe, source, hidePrevious = false) {
   const layers = [...p.layers]
   if (hidePrevious && !origin.locked) layers[index] = { ...origin, visible: false }
   layers.splice(index, 0, row)
-  const next = { ...p, layers }
+  const next = { ...copyPlane(p, index, row.id), layers }
   parseProject(serialize(next))
   return next
 }

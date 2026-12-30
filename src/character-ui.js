@@ -2,6 +2,7 @@ import { poleSide } from './limb.js'
 import { poseController, gazeEditor, gripEditor, passEditor, cardTrackEditor } from './acting-ui.js'
 import { inverse, transformPoint, isPart, targetAt, activeContact, canParent } from './rig.js'
 import { cameraMatrix } from './drawing.js'
+import { branchProject } from './space19.js'
 import {
   chainPoints,
   contactRange,
@@ -328,7 +329,10 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
       e.preventDefault()
       e.stopPropagation()
       run((p, i, f) => {
-        const [x, y] = transformPoint(inverse(cameraMatrix(p, f, p.layers[i].depth)), scenePoint(e))
+        const [x, y] = transformPoint(
+          inverse(cameraMatrix(branchProject(p, i, f), f, p.layers[i].depth)),
+          scenePoint(e)
+        )
         if (setPole) return pinTarget(p, i, f, { ...targetAt(p, p.layers[i], f), polePoint: [x, y] }, true)
         return target(p, i, f, x, y)
       })
@@ -419,7 +423,7 @@ export function characterPanel({ state, commit, stop, toast, scenePoint, redraw 
     const { project: p, index, frame } = state()
     const row = p.layers[index]
     if (!row.chain || panel.hidden || !details.open || !guide.checked) return
-    const projection = cameraMatrix(p, frame, row.depth)
+    const projection = cameraMatrix(branchProject(p, index, frame), frame, row.depth)
     const joints = chainPoints(p, index, frame).map(pt => transformPoint(projection, pt))
     const pin = targetAt(p, row, frame)
     g.save()

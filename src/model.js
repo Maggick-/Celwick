@@ -74,7 +74,7 @@ export function createProject(
   background = '#ffffff'
 ) {
   return {
-    version: 5,
+    version: 6,
     name,
     width,
     height,
@@ -264,7 +264,7 @@ export function parseProject(text) {
   } catch {
     throw new Error('Cannot read this file as a Celwick project.')
   }
-  check([1, 2, 3, 4, 5].includes(p?.version), 'Unsupported project. Open a version 1–5 .celwick file.')
+  check([1, 2, 3, 4, 5, 6].includes(p?.version), 'Unsupported project. Open a version 1–6 .celwick file.')
   const integer = (n, a, b) => Number.isInteger(n) && n >= a && n <= b
   const num = (n, a, b) => Number.isFinite(n) && n >= a && n <= b
   const label = n => typeof n === 'string' && n.trim().length > 0 && n.length <= 80
@@ -292,7 +292,7 @@ export function parseProject(text) {
     for (const r of p.layers)
       Object.assign(r, { mask: null, blend: 'source-over', invert: false, depth: 100 })
   }
-  p.version = 5
+  p.version = 6
   if (p.stage !== undefined) validateStage(p.stage, p.length)
   validateAudio(p)
   check(Array.isArray(p.palette) && integer(p.palette.length, 1, 60))

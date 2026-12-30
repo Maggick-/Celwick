@@ -1,0 +1,119 @@
+#csCamera .c20Head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+#c20Live {
+  background: #6fcacc17;
+  color: #95e4d8;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 12px;
+  max-width: 49%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#csCamera fieldset {
+  border: none;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+#csCamera fieldset:disabled {
+  opacity: 0.65;
+}
+#csCamera #c20Name {
+  flex: 1;
+  min-width: 60px;
+}
+#csCamera #c20Takes {
+  margin-top: 6px;
+}
+#csCamera #c20Ease {
+  width: 40%;
+}
+#csCamera hr + h3 {
+  padding-top: 0;
+}
+#csCamera p {
+  color: #aab6c6;
+  font-size: 11px;
+  line-height: 1.45;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+#csCamera .c20Aim {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 10px;
+  align-items: center;
+}
+#csCamera #c20Grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #1e2128;
+  border: 1px solid #414654;
+  border-radius: 6px;
+  padding: 3px;
+}
+#csCamera #c20Grid button {
+  height: 18px;
+  padding: 0;
+  border-radius: 3px;
+}
+#csCamera #c20Grid button:before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #8291a4;
+}
+#csCamera #c20Grid [aria-pressed='true'] {
+  background: #513f31;
+}
+#csCamera #c20Grid [aria-pressed='true']:before {
+  background: var(--gold);
+}
+#csCamera .csPair button {
+  align-self: end;
+}
+#csCamera .c20Marks:not(:empty) {
+  margin-top: 7px;
+  display: flex;
+  gap: 3px;
+  max-height: 75px;
+  flex-wrap: wrap;
+  overflow: auto;
+}
+#csCamera .c20Marks button {
+  display: block;
+  color: #a3dfe7;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 5px;
+  font-size: 11px;
+  height: 23px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #1e2128;
+}
+#csCamera .c20Marks .active {
+  color: var(--gold);
+  background: #544636;
+}
+#csCamera input[type='color'] {
+  cursor: pointer;
+  background: #1f2229;
+  border-radius: 4px;
+  border: 1px solid #414654;
+}
+#csCamera input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 1px;
+}
+#csCamera input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 2px;
+}

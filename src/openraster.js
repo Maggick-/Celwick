@@ -1,7 +1,7 @@
 // A frame can be sent to a paint application without the editor-specific rig.
 // Each isolated effect group becomes one raster. Camera, opacity and masks
 // are baked at the requested frame. Keep ordinary layer blend modes editable.
-import { paint, cardPass } from './render.js'
+import { paint, cardPass, hasBranches } from './render.js'
 const utf8 = new TextEncoder()
 const png = async canvas => {
   const blob = await new Promise(done => canvas.toBlob(done, 'image/png'))
@@ -35,7 +35,11 @@ export async function* openRaster(p, f, ctx, signal, progress) {
     return src
   }
   async function* cards(front) {
-    if (!p.stage?.enabled || !p.stage.cards.some(c => c.visible && c.front === front)) return
+    if (
+      !p.stage?.enabled ||
+      (hasBranches(p) ? front : !p.stage.cards.some(c => c.visible && c.front === front))
+    )
+      return
     ctx.clearRect(0, 0, width, height)
     cardPass(ctx, p, f, front)
     yield { name: layer(front ? 'Foreground cards' : 'Background cards'), data: await png(ctx.canvas) }

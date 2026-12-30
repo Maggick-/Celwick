@@ -2,6 +2,7 @@ import { clamp, defaultCurve, poseAt } from './model.js'
 import { pivotWorld } from './character.js'
 import { transformPoint } from './rig.js'
 import { cameraMatrix } from './drawing.js'
+import { branchProject } from './space19.js'
 
 export function timingPatch(pose, channel, patch) {
   if (!channel) return patch
@@ -27,10 +28,12 @@ export function pathPoints(p, index, frame, camera, screen) {
     pathCache.set(p, record)
   }
   if (screen && !camera) {
-    record.screen ??= record.sampled.map((pt, n) => transformPoint(cameraMatrix(p, n + 1, row.depth), pt))
+    record.screen ??= record.sampled.map((pt, n) =>
+      transformPoint(cameraMatrix(branchProject(p, index, n + 1), n + 1, row.depth), pt)
+    )
     return record.screen
   }
-  const view = cameraMatrix(p, frame, camera ? 100 : row.depth)
+  const view = cameraMatrix(camera ? p : branchProject(p, index, frame), frame, camera ? 100 : row.depth)
   return record.sampled.map(pt => transformPoint(view, pt))
 }
 

@@ -1,5 +1,6 @@
 import { clamp, poseAt } from './model.js'
 import { actorMatrix } from './cards.js'
+import { branchProject } from './space19.js'
 import { worldMatrix, inverse, transformPoint, parentMatrix } from './rig.js'
 
 export function pressure(raw, curve) {
@@ -44,12 +45,15 @@ export function compose(a, b) {
   ]
 }
 export function displayMatrix(p, i, f, active, preview) {
-  return compose(cameraMatrix(p, f, p.layers[i].depth, preview), worldMatrix(p, i, f, active))
+  return compose(
+    cameraMatrix(branchProject(p, i, f), f, p.layers[i].depth, preview),
+    worldMatrix(p, i, f, active)
+  )
 }
 export function dragDelta(p, i, f, delta, isCamera) {
   const parent = isCamera
     ? cameraMatrix(p, f)
-    : compose(cameraMatrix(p, f, p.layers[i].depth), parentMatrix(p, i, f))
+    : compose(cameraMatrix(branchProject(p, i, f), f, p.layers[i].depth), parentMatrix(p, i, f))
   const [a, b, c, d] = inverse(parent)
   const sign = isCamera ? -1 : 1
   return [(a * delta[0] + c * delta[1]) * sign, (b * delta[0] + d * delta[1]) * sign]

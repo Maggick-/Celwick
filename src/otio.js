@@ -295,19 +295,45 @@ export function readOtio(text) {
         ? clip.media_reference
         : clip.media_references?.[clip.active_media_reference_key ?? 'DEFAULT_MEDIA']
     requireValue(
-      !ref || ['MissingReference.1', 'ExternalReference.1'].includes(ref.OTIO_SCHEMA),
-      'Choose external or missing media references.'
+      !ref ||
+        ['MissingReference.1', 'ExternalReference.1', 'ImageSequenceReference.1'].includes(ref.OTIO_SCHEMA),
+      'Choose external, numbered image or missing media references.'
     )
-    const url = typeof ref?.target_url === 'string' ? ref.target_url : ''
+    const sequence = ref?.OTIO_SCHEMA === 'ImageSequenceReference.1'
+    if (sequence)
+      requireValue(
+        ref.frame_step === 1 &&
+          Number.isInteger(ref.start_frame) &&
+          typeof ref.target_url_base === 'string' &&
+          typeof ref.name_prefix === 'string' &&
+          typeof ref.name_suffix === 'string' &&
+          Number.isFinite(ref.rate) &&
+          ref.rate > 0 &&
+          Number.isInteger(ref.frame_zero_padding) &&
+          ref.frame_zero_padding >= 0 &&
+          ref.frame_zero_padding <= 12,
+        'Choose a contiguous, numbered image sequence.'
+      )
+    const url = sequence
+      ? ref.target_url_base +
+        ref.name_prefix +
+        String(ref.start_frame).padStart(ref.frame_zero_padding, '0') +
+        ref.name_suffix
+      : typeof ref?.target_url === 'string'
+        ? ref.target_url
+        : ''
     const label = caption(basename(url), 260) || caption(clip.name, 80) || 'Shot ' + (i + 1)
     // Missing media references do not provide enough identity to deduplicate.
     const key = url || '#missing-' + i
     const available = ref?.available_range ? times(ref.available_range) : null
     const timing = times(clip.source_range ?? ref?.available_range)
-    const offset = timing.start - (available?.start ?? 0)
+    const trim = timing.start - (available?.start ?? 0)
+    const origin = sequence ? (ref.metadata?.celwick?.sourceOffset ?? 0) : 0
+    requireValue(Number.isInteger(origin) && origin >= 0 && origin < 480, 'Invalid sequence source offset.')
+    const offset = trim + (sequence ? origin / ref.rate : 0)
     const end = offset + timing.duration
     requireValue(
-      offset >= -1e-6 && (!available || end <= available.duration + 1e-6),
+      trim >= -1e-6 && (!available || trim + timing.duration <= available.duration + 1e-6),
       'The edit exceeds the available range for ' + label + '.'
     )
     const metadata = ref?.metadata?.celwick

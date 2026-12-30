@@ -118,7 +118,7 @@ test('room and perimeter textures, three-view props and camera key constraints',
   assert.throws(() => validateStage({ ...stage, cards: [newCard('Unknown', 90)] }))
   const p = { ...createProject(), stage }
   const parsed = parseProject(serialize(p))
-  assert.equal(parsed.version, 5)
+  assert.equal(parsed.version, 6)
   assert.deepEqual(parsed.stage, stage)
   assert.deepEqual(Object.keys(resize(parsed, 10).stage.keys), ['1'])
   assert.ok(cameraMatrix(p, 1)[4] > 0)
@@ -127,7 +127,7 @@ test('room and perimeter textures, three-view props and camera key constraints',
 test('previous v4 pictures migrate cleanly without a stage', () => {
   const p = { ...createProject(), version: 4 }
   const q = parseProject(serialize(p))
-  assert.equal(q.version, 5)
+  assert.equal(q.version, 6)
   assert.equal(q.stage, undefined)
   assert.deepEqual(q.layers, p.layers)
 })

@@ -11,6 +11,7 @@ import {
 } from './model.js'
 import { solveLimb, pinAt, wrapAngle } from './limb.js'
 import { validateController, validateGaze, followPose } from './acting.js'
+import { livePose } from './card-track.js'
 
 import { templatePalette, importPalette } from './finish.js'
 import { scaleParticles } from './particles.js'
@@ -116,6 +117,8 @@ function validateContacts(p) {
           Number.isInteger(a.slot) &&
           a.slot >= 0 &&
           a.slot < 192 &&
+          (a.live === undefined || typeof a.live === 'boolean') &&
+          (a.uid === undefined ? !a.live : validId(a.uid)) &&
           ['main', 'side', 'top'].includes(a.face) &&
           [a.u, a.v].every(n => Number.isFinite(n) && n >= 0 && n <= 100),
         'Invalid card tracking point.'
@@ -325,7 +328,7 @@ function matrix(p, index, frame, active, parentOnly, cache = new Map()) {
   const read = r => {
     if (active?.index !== undefined && p.layers[active.index] === r && active.pose) return active.pose
     if (active?.angle !== undefined && p.layers[index] === r) return active
-    return poseAt(r, frame)
+    return livePose(p, r, frame, poseAt(r, frame))
   }
   for (let n = path.length - 1; n >= (parentOnly ? 1 : 0); n--) {
     const i = path[n],

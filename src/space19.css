@@ -1,0 +1,31 @@
+#csSpace p {
+  color: var(--dim);
+  font-size: 11px;
+  margin: 6px 0;
+  line-height: 1.45;
+}
+#csSpace summary {
+  padding: 5px 0;
+  color: var(--gold);
+}
+#csSpace .csPair {
+  align-items: end;
+}
+#csSpace #spLight[hidden] {
+  display: none;
+}
+#csSpace #spName {
+  overflow-wrap: anywhere;
+  color: #f6ca8d;
+}
+#csSpace input[type='color'] {
+  cursor: pointer;
+}
+#csSpace #spZKey {
+  min-width: 0;
+  padding-inline: 2px;
+}
+#csSpace #spCard > label.inline {
+  align-items: center;
+  gap: 4px;
+}

@@ -2,6 +2,7 @@ import { clamp, layer } from './model.js'
 import { limits, particlePreset, particleSource, particleDrawing, bakeParticles } from './particles.js'
 import { paint } from './render.js'
 import { cameraMatrix } from './drawing.js'
+import { branchProject, copyPlane } from './space19.js'
 import { inverse, transformPoint } from './rig.js'
 const $ = id => document.getElementById(id)
 
@@ -92,11 +93,14 @@ export function particleDialog(
     const layers = [...p.layers]
     if ($('emitHide').checked) layers[index] = { ...origin, visible: false }
     layers.splice(index, 0, layerDraft)
-    paint(target, { ...p, layers }, frameNumber)
+    paint(target, { ...copyPlane(p, index, layerDraft.id), layers }, frameNumber)
     g.clearRect(0, 0, canvas.width, canvas.height)
     g.drawImage(final, 0, 0, canvas.width, canvas.height)
     if (playback === null) {
-      const [x, y] = transformPoint(cameraMatrix(p, frameNumber, origin.depth), [recipe.x, recipe.y])
+      const [x, y] = transformPoint(
+        cameraMatrix(branchProject(p, index, frameNumber), frameNumber, origin.depth),
+        [recipe.x, recipe.y]
+      )
       g.save()
       g.translate((x * canvas.width) / p.width, (y * canvas.height) / p.height)
       g.beginPath()
@@ -173,7 +177,7 @@ export function particleDialog(
   canvas.onpointerdown = e => {
     const r = canvas.getBoundingClientRect()
     const n = recipe ? recipe.start + +clock.value : frame
-    const [x, y] = transformPoint(inverse(cameraMatrix(p, n, origin.depth)), [
+    const [x, y] = transformPoint(inverse(cameraMatrix(branchProject(p, index, n), n, origin.depth)), [
       ((e.clientX - r.x) * p.width) / r.width,
       ((e.clientY - r.y) * p.height) / r.height
     ])

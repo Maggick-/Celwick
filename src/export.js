@@ -1,3 +1,4 @@
+import { checkInputs } from './templates21.js'
 import { encodeOpus } from './opus.js'
 import { hasSound } from './audio.js'
 
@@ -317,6 +318,7 @@ export async function exportScene({
   includeAudio = hasSound(project)
 }) {
   signal?.throwIfAborted()
+  checkInputs(project.stage)
   if (!['png', 'zip', 'webm', 'ora'].includes(format)) throw new Error('Unsupported export format.')
   const { width, height, length } = project
   const canvas = document.createElement('canvas')

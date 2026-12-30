@@ -10,6 +10,7 @@ import {
   reviewAudio,
   soundtrack
 } from './sequence.js'
+import { showSharedSets } from './sets18-board.js'
 import { demo, parseProject, projectLimit } from './model.js'
 import { paint, loadImages } from './render.js'
 import { draft, saveFile } from './storage.js'
@@ -85,7 +86,7 @@ const markup = `
  <section id="cutDetail">
    <small id="cutLabel"></small><h2 id="cutName"></h2><p id="cutSource"></p>
    <button id="cutReview" title="Review this shot and inspect revision history"></button>
-   <div class="fxLine"><button id="cutToolsOpen" class="secondary">Edit & playback…</button><button id="cutCompare" title="Compare the current thumbnail with the last approval">Compare</button></div>
+   <div class="fxLine"><button id="cutSets">Sets…</button><button id="cutToolsOpen" class="secondary">Edit & playback…</button><button id="cutCompare" title="Compare the current thumbnail with the last approval">Compare</button></div>
    <div class="pair"><label class="field">In<input type="number" id="cutIn" min="1"></label><label class="field">Out<input type="number" id="cutOut" min="1"></label></div>
    <label class="field">Shot notes<textarea maxlength="500" rows="2" id="cutNote" placeholder="Action, dialogue or timing…"></textarea></label>
    <div class="fxLine"><button id="cutEdit" class="secondary">Edit shot</button><button id="cutLink" title="Replace every cut using this source">Relink…</button></div>
@@ -313,6 +314,10 @@ export async function showBoard(active, edit, dirty) {
         updated.approval = savedThumbnail(seq.spans[i], draw)
       change({ ...board, cuts: board.cuts.map((c, k) => (k === i ? updated : c)) }, i)
     })
+  }
+  el('cutSets').onclick = () => {
+    stop()
+    showSharedSets(board, selected, replace)
   }
   el('cutToolsOpen').onclick = () => {
     stop()

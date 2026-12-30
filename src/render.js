@@ -7,11 +7,14 @@ import { groupOpacity } from './rig.js'
 import { opacityAt } from './opacity.js'
 import { closeGaps } from './finish.js'
 import { cameraMatrix } from './drawing.js'
-import { renderStage, clearStageTextures } from './card-render.js'
+import { renderStage, renderHoldout, dataPass, clearStageTextures } from './card-render.js'
+import { celLensActive, celLens } from './camera20-render.js'
+import { viewPoint, eyeAt } from './cards.js'
+import { branchAt } from './space19.js'
 import { localPalette, texturedStroke } from './ink.js'
 
 const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
-const images = new Map()
+export const images = new Map()
 const cache = new Map()
 let pixels = 0
 export function resetCache() {
@@ -295,7 +298,10 @@ function composite(g, p, i, f, options, tint = null, asMask = false) {
     }
   }
   const maskIndex = asMask || !layer.mask ? -1 : p.layers.findIndex(r => r.id === layer.mask)
-  const dest = maskIndex === -1 ? g : buffer('clipped', p.width, p.height)
+  const graded = !asMask && celLensActive(p, f)
+  const spatial = !asMask && hasBranches(p)
+  const isolated = maskIndex !== -1 || graded || spatial
+  const dest = !isolated ? g : buffer('clipped', p.width, p.height)
   g.save()
   if (!asMask) g.globalCompositeOperation = layer.blend
   g.globalAlpha =
@@ -312,15 +318,62 @@ function composite(g, p, i, f, options, tint = null, asMask = false) {
     dest.globalCompositeOperation = layer.invert ? 'destination-out' : 'destination-in'
     dest.drawImage(matte.canvas, 0, 0)
     dest.restore()
-    g.drawImage(dest.canvas, 0, 0)
+  }
+  if (isolated) {
+    let distance
+    if (spatial || graded) {
+      const rule = branchAt(p, i, f)
+      distance = viewPoint([0, 1.5, rule?.z ?? p.stage.actorZ], eyeAt(p.stage, f))[2]
+      if (spatial) {
+        const limit = rule?.z !== undefined ? distance : undefined
+        const key = JSON.stringify([f, limit, rule?.holdout])
+        const masks = options.branchMasks
+        let mask = masks?.get(key)
+        if (!mask) {
+          // Reuse the same alpha for a whole rig. Bound scratch memory for
+          // scenes with several independent depths and onion skin samples.
+          const cacheable = masks && masks.size < 2
+          const tmp = buffer(cacheable ? 'occlusion' + masks.size : 'temporaryMatte', p.width, p.height)
+          renderHoldout(
+            tmp,
+            p,
+            f,
+            images,
+            cameraMatrix({ ...p, stage: null }, f, 100, camera),
+            limit,
+            rule?.holdout
+          )
+          mask = tmp.canvas
+          if (cacheable) masks.set(key, mask)
+        }
+        dest.save()
+        dest.globalCompositeOperation = 'destination-out'
+        dest.drawImage(mask, 0, 0)
+        dest.restore()
+      }
+    }
+    if (graded) celLens(g, dest.canvas, p, f, distance)
+    else g.drawImage(dest.canvas, 0, 0)
   }
   g.restore()
 }
+export function renderDataPass(p, f) {
+  return dataPass(p, f, images, cameraMatrix({ ...p, stage: null }, f))
+}
+export const hasBranches = p =>
+  p.stage?.enabled && p.stage.branches?.some(b => p.layers.some(r => r.id === b.layer))
 export function cardPass(g, p, f, front, camera) {
-  if (p.stage?.enabled)
-    renderStage(g, p, f, front, images, cameraMatrix({ ...p, stage: null }, f, 100, camera))
+  if (!p.stage?.enabled) return
+  const spatial = hasBranches(p)
+  if (spatial && front) return
+  const transform = cameraMatrix({ ...p, stage: null }, f, 100, camera)
+  renderStage(g, p, f, front, images, transform)
+  // Depth-managed cels are individually clipped against the visible cards.
+  // Preserve explicit foreground compositing order within the set itself.
+  if (spatial) renderStage(g, p, f, true, images, transform)
 }
 export function paint(g, p, f, options = {}) {
+  if (hasBranches(p)) options = { ...options, branchMasks: new Map() }
   g.clearRect(0, 0, p.width, p.height)
   if (p.background) {
     g.fillStyle = p.background
